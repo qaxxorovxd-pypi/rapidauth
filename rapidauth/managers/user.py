@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-import asyncio
+import hashlib
+import hmac
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Optional, Tuple
 
@@ -12,11 +13,12 @@ from rapidauth.exceptions import (
     InvalidCredentialsError,
     UserAlreadyExistsError,
     UserNotFoundError,
+    TokenInvalidError,
 )
 from rapidauth.hashing.handler import HashingHandler
 from rapidauth.jwt.handler import JWTHandler
 from rapidauth.jwt.store import InMemoryTokenStore
-from rapidauth.utils.helpers import generate_token, hash_token, is_expired
+from rapidauth.utils.helpers import generate_token, hash_token
 
 
 class UserManager:
@@ -38,11 +40,10 @@ class UserManager:
         self._cfg = settings
         self._jwt = jwt
         self._hasher = hasher
-        self._token_store = token_store or InMemoryTokenStore()
-        # In-memory stores for email/reset tokens
-        self._verify_tokens: Dict[str, Dict[str, Any]] = {}
-        self._reset_tokens: Dict[str, Dict[str, Any]] = {}
-        self._lock = asyncio.Lock()
+        self._token_store = token_store if token_store is not None else InMemoryTokenStore()
+        for method in ("save", "get", "delete", "consume", "revoke_all_for_user"):
+            if not callable(getattr(self._token_store, method, None)):
+                raise TypeError(f"token_store must implement {method}(); consume must be atomic")
 
     # ── Field helpers ────────────────────────────────────────────────────────
 
@@ -138,13 +139,49 @@ class UserManager:
         if not self._hasher.verify(password, self.get_password(user)):
             raise InvalidCredentialsError()
 
+        self.validate_user(user)
+        return user
+
+    def validate_user(self, user: Any) -> None:
+        """Apply account policy on every authenticated entry point."""
         if not self.is_active(user):
             raise AccountInactiveError()
-
         if self._cfg.email_verification_required and not self.is_verified(user):
             raise EmailNotVerifiedError()
 
+    def _password_stamp(self, user: Any) -> str:
+        # A password change also invalidates tokens issued by an in-flight request.
+        return hmac.new(self._cfg.jwt_secret.encode(),
+                        str(self.get_password(user)).encode(), hashlib.sha256).hexdigest()
+
+    async def _token_user(self, payload: Dict[str, Any], **kw: Any) -> Any:
+        sub, sid = payload.get("sub"), payload.get("sid")
+        if not isinstance(sub, str) or not isinstance(sid, str):
+            raise TokenInvalidError()
+        session = await self._token_store.get(f"session:{sid}")
+        if session is None or session["user_id"] != sub:
+            raise TokenInvalidError()
+        user = await self.get_by_id(sub, **kw)
+        if user is None:
+            raise UserNotFoundError()
+        stamp = payload.get("pwd")
+        if not isinstance(stamp, str) or not hmac.compare_digest(stamp, self._password_stamp(user)):
+            raise TokenInvalidError()
+        self.validate_user(user)
         return user
+
+    async def get_current_user(self, token: str, **kw: Any) -> Any:
+        return await self._token_user(self._jwt.decode_access(token), **kw)
+
+    async def revoke_token(self, token: str) -> None:
+        """Revoke the token's whole login session, including rotated refresh tokens."""
+        from rapidauth.exceptions import AuthException
+        try:
+            payload = self._jwt.decode(token)
+        except AuthException:
+            return
+        if isinstance(payload.get("sid"), str):
+            await self._token_store.delete(f"session:{payload['sid']}")
 
     # ── Token pair ───────────────────────────────────────────────────────────
 
@@ -152,16 +189,27 @@ class UserManager:
         return {
             "sub": str(self.get_id(user)),
             "username": self.get_username(user),
+            "pwd": self._password_stamp(user),
         }
 
-    async def create_token_pair(self, user: Any) -> Tuple[str, str]:
+    async def create_token_pair(self, user: Any, *, session_id: Optional[str] = None) -> Tuple[str, str]:
         """Return (access_token, refresh_token) and persist the refresh token."""
+        self.validate_user(user)
         payload = self._build_token_payload(user)
+        if session_id is None:
+            session_id = generate_token(32)
+            await self._token_store.save(
+                f"session:{session_id}", str(self.get_id(user)),
+                datetime.now(timezone.utc) + timedelta(seconds=max(
+                    self._cfg.access_token_expire, self._cfg.refresh_token_expire)),
+            )
+        # Rotation keeps the session id and never recreates a revoked session.
+        payload["sid"] = session_id
         access = self._jwt.create_access_token(payload)
         refresh = self._jwt.create_refresh_token(payload)
 
         # Persist refresh token hash
-        rt_hash = hash_token(refresh)
+        rt_hash = f"refresh:{hash_token(refresh)}"
         expires_at = datetime.now(timezone.utc) + timedelta(
             seconds=self._cfg.refresh_token_expire
         )
@@ -173,21 +221,18 @@ class UserManager:
         """Rotate refresh token — old token is revoked, new pair issued."""
         payload = self._jwt.decode_refresh(refresh_token)
 
-        rt_hash = hash_token(refresh_token)
-        entry = await self._token_store.get(rt_hash)
+        user = await self._token_user(payload, **kw)
+        rt_hash = f"refresh:{hash_token(refresh_token)}"
+        entry = await (self._token_store.consume(rt_hash) if self._cfg.enable_refresh_rotation
+                       else self._token_store.get(rt_hash))
         if entry is None:
             raise InvalidCredentialsError("Refresh token is invalid or expired")
 
-        user = await self.get_by_id(payload["sub"], **kw)
-        if user is None:
-            raise UserNotFoundError()
-
-        # Rotate: revoke old, issue new
-        await self._token_store.delete(rt_hash)
-        if self._cfg.enable_refresh_rotation:
-            self._jwt.revoke(refresh_token)
-
-        return await self.create_token_pair(user)
+        if not self._cfg.enable_refresh_rotation:
+            data = self._build_token_payload(user)
+            data["sid"] = payload["sid"]
+            return self._jwt.create_access_token(data), refresh_token
+        return await self.create_token_pair(user, session_id=payload["sid"])
 
     async def revoke_all_tokens(self, user: Any) -> None:
         await self._token_store.revoke_all_for_user(str(self.get_id(user)))
@@ -204,39 +249,24 @@ class UserManager:
         if not self._hasher.verify(old_password, self.get_password(user)):
             raise InvalidCredentialsError("Old password is incorrect")
         new_hash = self._hasher.hash(new_password)
-        return await self._db.update(user, {self._cfg.password_field: new_hash}, **kw)
+        user = await self._db.update(user, {self._cfg.password_field: new_hash}, **kw)
+        await self.revoke_all_tokens(user)
+        return user
 
     # ── Email verification ───────────────────────────────────────────────────
 
     async def create_verification_token(self, user: Any) -> str:
-        token = generate_token(32)
-        async with self._lock:
-            self._verify_tokens[hash_token(token)] = {
-                "user_id": str(self.get_id(user)),
-                "created_at": datetime.now(timezone.utc),
-            }
-        return token
+        return await self._create_one_time_token("verify", user, 86400)
 
     async def verify_email_token(self, token: str, **kw: Any) -> Any:
-        from rapidauth.exceptions import TokenInvalidError
-
-        key = hash_token(token)
-        async with self._lock:
-            entry = self._verify_tokens.get(key)
+        entry = await self._token_store.consume(f"verify:{hash_token(token)}")
         if not entry:
             raise InvalidCredentialsError("Invalid verification token")
-        if is_expired(entry["created_at"], 86400):  # 24 hours
-            async with self._lock:
-                self._verify_tokens.pop(key, None)
-            raise InvalidCredentialsError("Verification token has expired")
-
         user = await self.get_by_id(entry["user_id"], **kw)
         if user is None:
             raise UserNotFoundError()
 
         await self._db.update(user, {self._cfg.is_verified_field: True}, **kw)
-        async with self._lock:
-            self._verify_tokens.pop(key, None)
         return user
 
     # ── Password reset ───────────────────────────────────────────────────────
@@ -246,31 +276,26 @@ class UserManager:
         user = await self.get_by_email(email, **kw)
         if not user:
             return None
+        return await self._create_one_time_token("reset", user, 3600)
+
+    async def _create_one_time_token(self, purpose: str, user: Any, ttl: int) -> str:
         token = generate_token(32)
-        async with self._lock:
-            self._reset_tokens[hash_token(token)] = {
-                "user_id": str(self.get_id(user)),
-                "created_at": datetime.now(timezone.utc),
-            }
+        await self._token_store.save(
+            f"{purpose}:{hash_token(token)}", str(self.get_id(user)),
+            datetime.now(timezone.utc) + timedelta(seconds=ttl),
+        )
         return token
 
     async def confirm_reset(self, token: str, new_password: str, **kw: Any) -> Any:
-        key = hash_token(token)
-        async with self._lock:
-            entry = self._reset_tokens.get(key)
+        self._hasher.validate_password(new_password)
+        entry = await self._token_store.consume(f"reset:{hash_token(token)}")
         if not entry:
             raise InvalidCredentialsError("Invalid password reset token")
-        if is_expired(entry["created_at"], 3600):  # 1 hour
-            async with self._lock:
-                self._reset_tokens.pop(key, None)
-            raise InvalidCredentialsError("Password reset token has expired")
-
         user = await self.get_by_id(entry["user_id"], **kw)
         if user is None:
             raise UserNotFoundError()
 
         new_hash = self._hasher.hash(new_password)
         await self._db.update(user, {self._cfg.password_field: new_hash}, **kw)
-        async with self._lock:
-            self._reset_tokens.pop(key, None)
+        await self.revoke_all_tokens(user)
         return user

@@ -1,82 +1,58 @@
 from __future__ import annotations
 
 import functools
-from typing import Any, Callable, List
+import inspect
+from typing import Any, Callable
 
-from fastapi import Depends
+from fastapi.concurrency import run_in_threadpool
+from starlette.requests import Request
 
 from rapidauth.exceptions import PermissionDeniedError, TokenInvalidError
 
 
-def login_required(func: Callable) -> Callable:
-    """
-    Decorator that injects the current user into the first positional arg.
+def _protect(func: Callable, roles: tuple = (), permissions: tuple = ()) -> Callable:
+    signature = inspect.signature(func, eval_str=True)
+    # FastAPI only sees parameters it supplies. The user comes from middleware.
+    public = signature.replace(parameters=[p for p in signature.parameters.values()
+                                            if p.name != "user"])
+    if not any(p.annotation is Request for p in public.parameters.values()):
+        raise TypeError("Auth decorators require a request: Request parameter")
 
-    Usage (FastAPI path operation):
-        @router.get("/profile")
-        @login_required
-        async def profile(user, request: Request):
-            ...
-
-    NOTE: The `user` argument must be the first parameter after `self` (if any).
-    For a cleaner FastAPI-native approach, use `Depends(auth.get_current_user)`.
-    """
     @functools.wraps(func)
     async def wrapper(*args: Any, **kwargs: Any) -> Any:
-        # Starlette/FastAPI injects request via 'request' kwarg; check state.user
-        request = kwargs.get("request") or (args[0] if args else None)
-        if request is None or not hasattr(request, "state"):
-            raise TokenInvalidError()
-        user = getattr(request.state, "user", None)
+        supplied = public.bind(*args, **kwargs)
+        request = next((v for v in supplied.arguments.values() if isinstance(v, Request)), None)
+        user = getattr(request.state, "user", None) if request else None
         if user is None or not getattr(user, "is_authenticated", False):
             raise TokenInvalidError()
-        return await func(user, *args, **kwargs)
+        for role in roles:
+            if role not in (getattr(user, "roles", None) or []):
+                raise PermissionDeniedError(f"Role '{role}' required")
+        for permission in permissions:
+            if permission not in (getattr(user, "permissions", None) or []):
+                raise PermissionDeniedError(f"Permission '{permission}' required")
+        bound = signature.bind_partial()
+        bound.arguments.update(supplied.arguments)
+        if "user" in signature.parameters:
+            bound.arguments["user"] = user
+        if inspect.iscoroutinefunction(func):
+            return await func(*bound.args, **bound.kwargs)
+        return await run_in_threadpool(func, *bound.args, **bound.kwargs)
+
+    wrapper.__signature__ = public
     return wrapper
 
 
-def role_required(*roles: str) -> Callable:
-    """
-    Decorator factory that checks the user has all given roles.
+def login_required(func: Callable) -> Callable:
+    """Inject middleware's user into async def profile(user, request: Request)."""
+    return _protect(func)
 
-    Usage:
-        @router.get("/admin")
-        @role_required("admin")
-        async def admin_page(user, request: Request):
-            ...
-    """
-    def decorator(func: Callable) -> Callable:
-        @functools.wraps(func)
-        async def wrapper(*args: Any, **kwargs: Any) -> Any:
-            request = kwargs.get("request") or (args[0] if args else None)
-            if request is None or not hasattr(request, "state"):
-                raise TokenInvalidError()
-            user = getattr(request.state, "user", None)
-            if user is None or not getattr(user, "is_authenticated", False):
-                raise TokenInvalidError()
-            user_roles = getattr(user, "roles", []) or []
-            for role in roles:
-                if role not in user_roles:
-                    raise PermissionDeniedError(f"Role '{role}' required")
-            return await func(user, *args, **kwargs)
-        return wrapper
-    return decorator
+
+def role_required(*roles: str) -> Callable:
+    """Require all roles on a route with a request: Request parameter."""
+    return lambda func: _protect(func, roles=roles)
 
 
 def permission_required(*permissions: str) -> Callable:
-    """Decorator factory that checks the user has all given permissions."""
-    def decorator(func: Callable) -> Callable:
-        @functools.wraps(func)
-        async def wrapper(*args: Any, **kwargs: Any) -> Any:
-            request = kwargs.get("request") or (args[0] if args else None)
-            if request is None or not hasattr(request, "state"):
-                raise TokenInvalidError()
-            user = getattr(request.state, "user", None)
-            if user is None or not getattr(user, "is_authenticated", False):
-                raise TokenInvalidError()
-            user_perms = getattr(user, "permissions", []) or []
-            for perm in permissions:
-                if perm not in user_perms:
-                    raise PermissionDeniedError(f"Permission '{perm}' required")
-            return await func(user, *args, **kwargs)
-        return wrapper
-    return decorator
+    """Require all permissions on a route with a request: Request parameter."""
+    return lambda func: _protect(func, permissions=permissions)

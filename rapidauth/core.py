@@ -10,7 +10,7 @@ from rapidauth.backends.sqlalchemy_adapter import SQLAlchemyAdapter
 from rapidauth.backends.tortoise_adapter import TortoiseAdapter
 from rapidauth.config.settings import CookieConfig, EmailConfig, RapidAuthSettings, RateLimitConfig
 from rapidauth.email.sender import EmailSender
-from rapidauth.exceptions import TokenInvalidError, UserNotFoundError
+from rapidauth.exceptions import TokenInvalidError
 from rapidauth.hashing.handler import HashingHandler
 from rapidauth.jwt.handler import JWTHandler
 from rapidauth.jwt.store import InMemoryTokenStore
@@ -168,7 +168,7 @@ class RapidAuth:
             self._adapter = TortoiseAdapter(user_model, id_field=id_field)
 
         # ── Token store ───────────────────────────────────────────────────────
-        self._token_store = token_store or InMemoryTokenStore()
+        self._token_store = token_store if token_store is not None else InMemoryTokenStore()
 
         # ── User manager ──────────────────────────────────────────────────────
         self._manager = UserManager(
@@ -241,7 +241,6 @@ class RapidAuth:
             async def profile(user=Depends(auth.get_current_user())):
                 return user
         """
-        jwt_handler = self._jwt
         manager = self._manager
         get_db = self._get_db  # may be None (Tortoise) or a generator dep (SQLAlchemy)
 
@@ -255,11 +254,7 @@ class RapidAuth:
                 token = creds.credentials if creds else None
                 if token is None:
                     raise TokenInvalidError()
-                payload = jwt_handler.decode_access(token)
-                user = await manager.get_by_id(payload["sub"], session=db)
-                if user is None:
-                    raise UserNotFoundError()
-                return user
+                return await manager.get_current_user(token, session=db)
         else:
             # Tortoise ORM / generic: no session needed.
             async def _dep(  # type: ignore[misc]
@@ -268,11 +263,7 @@ class RapidAuth:
                 token = creds.credentials if creds else None
                 if token is None:
                     raise TokenInvalidError()
-                payload = jwt_handler.decode_access(token)
-                user = await manager.get_by_id(payload["sub"])
-                if user is None:
-                    raise UserNotFoundError()
-                return user
+                return await manager.get_current_user(token)
 
         return _dep
 
@@ -284,7 +275,8 @@ class RapidAuth:
 
     def add_middleware(self, app: FastAPI) -> None:
         """Attach AuthMiddleware so request.state.user is always available."""
-        app.add_middleware(AuthMiddleware, jwt_handler=self._jwt, user_manager=self._manager)
+        app.add_middleware(AuthMiddleware, jwt_handler=self._jwt,
+                           user_manager=self._manager, get_db=self._get_db)
 
     # ── User manager helpers (convenience proxies) ────────────────────────────
 

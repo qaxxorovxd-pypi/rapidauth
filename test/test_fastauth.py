@@ -220,5 +220,9 @@ def run_tests() -> bool:
     return failed == 0
 
 
+def test_integration_suite():
+    assert run_tests()
+
+
 if __name__ == "__main__":
     sys.exit(0 if run_tests() else 1)

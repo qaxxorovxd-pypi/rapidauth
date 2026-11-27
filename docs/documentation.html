@@ -15,444 +15,56 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/bash.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/javascript.min.js" defer></script>
   <link rel="stylesheet" href="styles.css" />
-  <style>
-    /* ── Docs layout ─────────────────────────────────────── */
-    body { overflow-x: hidden; }
+  <link rel="stylesheet" href="documentation.css" />
+  <script src="theme.js"></script>
 
-    .docs-layout {
-      display: flex;
-      min-height: 100vh;
-      padding-top: 60px;
-    }
-
-    /* ── Sidebar ─────────────────────────────────────────── */
-    #sidebar {
-      width: var(--sidebar-w);
-      flex-shrink: 0;
-      position: fixed;
-      top: 60px;
-      left: 0;
-      bottom: 0;
-      overflow-y: auto;
-      background: var(--bg2);
-      border-right: 1px solid var(--border);
-      z-index: 100;
-      display: flex;
-      flex-direction: column;
-      transition: transform .25s ease;
-    }
-
-    .sidebar-search {
-      padding: 1rem 1rem .75rem;
-      position: sticky;
-      top: 0;
-      background: var(--bg2);
-      z-index: 2;
-      border-bottom: 1px solid var(--border);
-    }
-
-    .search-wrap {
-      position: relative;
-    }
-    .search-wrap i {
-      position: absolute;
-      left: .7rem;
-      top: 50%;
-      transform: translateY(-50%);
-      color: var(--faint);
-      font-size: .78rem;
-    }
-    #doc-search {
-      width: 100%;
-      background: var(--bg3);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
-      padding: .5rem .75rem .5rem 2rem;
-      color: var(--text);
-      font-size: .8rem;
-      font-family: var(--font);
-      outline: none;
-      transition: border-color var(--transition);
-    }
-    #doc-search:focus { border-color: var(--primary); }
-    #doc-search::placeholder { color: var(--faint); }
-
-    .sidebar-nav { padding: .75rem 0 2rem; flex: 1; }
-
-    .sidebar-group { margin-bottom: .25rem; }
-
-    .group-toggle {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      width: 100%;
-      padding: .45rem 1rem;
-      background: none;
-      border: none;
-      cursor: pointer;
-      font-family: var(--font);
-      text-align: left;
-    }
-
-    .group-label {
-      font-size: .68rem;
-      font-weight: 800;
-      letter-spacing: 1.2px;
-      text-transform: uppercase;
-      color: var(--faint);
-    }
-
-    .group-arrow {
-      font-size: .65rem;
-      color: var(--faint);
-      transition: transform var(--transition);
-    }
-
-    .sidebar-group.collapsed .group-arrow { transform: rotate(-90deg); }
-
-    .sidebar-items {
-      list-style: none;
-      overflow: hidden;
-      transition: max-height .2s ease;
-    }
-    .sidebar-group.collapsed .sidebar-items { display: none; }
-
-    .sidebar-link {
-      display: flex;
-      align-items: center;
-      gap: .5rem;
-      padding: .38rem 1rem .38rem 1.2rem;
-      font-size: .83rem;
-      color: var(--muted);
-      border-left: 2px solid transparent;
-      transition: all var(--transition);
-      text-decoration: none;
-      line-height: 1.4;
-    }
-    .sidebar-link:hover {
-      color: var(--text);
-      background: rgba(255,255,255,.03);
-    }
-    .sidebar-link.active {
-      color: var(--primary-lt);
-      border-left-color: var(--primary);
-      background: rgba(99,102,241,.07);
-      font-weight: 600;
-    }
-    .sidebar-link i {
-      width: 14px;
-      font-size: .72rem;
-      flex-shrink: 0;
-      opacity: .6;
-    }
-    .sidebar-link.active i { opacity: 1; }
-
-    /* ── Mobile overlay ──────────────────────────────────── */
-    #overlay {
-      display: none;
-      position: fixed;
-      inset: 0;
-      background: rgba(0,0,0,.6);
-      z-index: 99;
-    }
-    #overlay.show { display: block; }
-
-    /* ── Content area ────────────────────────────────────── */
-    .docs-content {
-      flex: 1;
-      min-width: 0;
-      margin-left: var(--sidebar-w);
-      padding: 2.5rem 3rem 6rem;
-      max-width: calc(100% - var(--sidebar-w));
-    }
-
-    .content-inner { max-width: var(--content-max); }
-
-    /* ── Section headings ─────────────────────────────────── */
-    .doc-section {
-      padding-top: 2.5rem;
-      margin-top: -2.5rem;
-      margin-bottom: 0;
-    }
-
-    .section-category {
-      font-size: .68rem;
-      font-weight: 800;
-      letter-spacing: 1.5px;
-      text-transform: uppercase;
-      color: var(--primary);
-      margin-bottom: .5rem;
-    }
-
-    .doc-section > h2 {
-      font-size: 1.7rem;
-      font-weight: 800;
-      letter-spacing: -.7px;
-      margin-bottom: .75rem;
-      padding-bottom: .75rem;
-      border-bottom: 1px solid var(--border);
-    }
-
-    .doc-section > h3 {
-      font-size: 1.1rem;
-      font-weight: 700;
-      margin: 1.8rem 0 .6rem;
-      color: var(--text);
-    }
-
-    .doc-section > h4 {
-      font-size: .92rem;
-      font-weight: 700;
-      margin: 1.2rem 0 .4rem;
-      color: var(--muted);
-    }
-
-    .doc-section p { margin-bottom: .85rem; font-size: .9rem; }
-    .doc-section ul, .doc-section ol {
-      margin: .5rem 0 1rem 1.2rem;
-      color: var(--muted);
-      font-size: .88rem;
-      line-height: 1.75;
-    }
-
-    /* ── Endpoint docs ────────────────────────────────────── */
-    .endpoint-box {
-      background: var(--bg2);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      margin: 1rem 0 1.5rem;
-      overflow: hidden;
-    }
-    .endpoint-header {
-      display: flex;
-      align-items: center;
-      gap: .75rem;
-      padding: .85rem 1.2rem;
-      background: var(--bg3);
-      border-bottom: 1px solid var(--border);
-    }
-    .endpoint-path {
-      font-family: var(--mono);
-      font-size: .85rem;
-      color: var(--text);
-      font-weight: 600;
-    }
-    .endpoint-desc { font-size: .8rem; color: var(--muted); margin-left: auto; }
-    .endpoint-body { padding: 1rem 1.2rem; }
-    .endpoint-body p { font-size: .85rem; margin-bottom: .5rem; }
-
-    /* ── Param table ──────────────────────────────────────── */
-    .param-name { font-family: var(--mono); font-size: .8rem; color: var(--primary-lt); }
-    .param-type { font-family: var(--mono); font-size: .75rem; color: var(--yellow); }
-    .param-req  { font-size: .7rem; font-weight: 700; }
-
-    /* ── Divider between sections ─────────────────────────── */
-    .doc-divider {
-      border: none;
-      border-top: 1px solid var(--border);
-      margin: 3rem 0;
-    }
-
-    /* ── Anchor link ──────────────────────────────────────── */
-    .anchor-link {
-      opacity: 0;
-      font-size: .75rem;
-      color: var(--faint);
-      margin-left: .5rem;
-      transition: opacity var(--transition);
-    }
-    h2:hover .anchor-link, h3:hover .anchor-link { opacity: 1; }
-
-    /* ── Breadcrumb ───────────────────────────────────────── */
-    .breadcrumb {
-      display: flex;
-      align-items: center;
-      gap: .5rem;
-      font-size: .78rem;
-      color: var(--faint);
-      margin-bottom: 2rem;
-    }
-    .breadcrumb a { color: var(--primary-lt); }
-    .breadcrumb i { font-size: .6rem; }
-
-    /* ── On this page (right TOC) ─────────────────────────── */
-    .page-toc {
-      position: fixed;
-      top: 80px;
-      right: 1.5rem;
-      width: 200px;
-      font-size: .75rem;
-    }
-    .page-toc-title {
-      font-size: .65rem;
-      font-weight: 700;
-      letter-spacing: 1px;
-      text-transform: uppercase;
-      color: var(--faint);
-      margin-bottom: .5rem;
-    }
-    .page-toc a {
-      display: block;
-      color: var(--faint);
-      padding: .2rem 0;
-      border-left: 2px solid var(--border);
-      padding-left: .6rem;
-      transition: all var(--transition);
-      text-decoration: none;
-    }
-    .page-toc a:hover { color: var(--muted); border-color: var(--primary); }
-
-    /* ── Mobile nav toggle ────────────────────────────────── */
-    #menu-toggle {
-      display: none;
-      align-items: center;
-      gap: .4rem;
-      background: var(--bg3);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
-      padding: .4rem .75rem;
-      font-size: .78rem;
-      font-weight: 600;
-      color: var(--muted);
-      cursor: pointer;
-      font-family: var(--font);
-    }
-
-    /* ── Responsive ───────────────────────────────────────── */
-    @media (max-width: 1100px) {
-      .page-toc { display: none; }
-      .docs-content { padding: 2rem 2rem 6rem; }
-    }
-    @media (max-width: 768px) {
-      #sidebar { transform: translateX(-100%); }
-      #sidebar.open { transform: translateX(0); }
-      .docs-content { margin-left: 0; max-width: 100%; padding: 1.5rem 1rem 5rem; }
-      #menu-toggle { display: flex; }
-    }
-
-    /* ── Flow diagram ─────────────────────────────────────── */
-    .flow {
-      display: flex;
-      flex-direction: column;
-      gap: 0;
-      margin: 1rem 0;
-    }
-    .flow-step {
-      display: flex;
-      gap: 1rem;
-      align-items: flex-start;
-    }
-    .flow-line {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      flex-shrink: 0;
-    }
-    .flow-dot {
-      width: 10px; height: 10px;
-      border-radius: 50%;
-      background: var(--primary);
-      margin-top: 6px;
-      flex-shrink: 0;
-      position: relative;
-      z-index: 1;
-    }
-    .flow-connector {
-      width: 1px;
-      flex: 1;
-      min-height: 28px;
-      background: var(--border2);
-      margin: 2px 0;
-    }
-    .flow-body {
-      padding-bottom: 1rem;
-      flex: 1;
-    }
-    .flow-body h4 { font-size: .85rem; margin-bottom: .2rem; color: var(--text); }
-    .flow-body p  { font-size: .8rem; color: var(--muted); margin: 0; }
-
-    /* ── OAuth step card ──────────────────────────────────── */
-    .oauth-step {
-      display: flex;
-      gap: 1rem;
-      padding: .9rem 1rem;
-      background: var(--bg3);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
-      margin-bottom: .6rem;
-    }
-    .oauth-step-num {
-      width: 24px; height: 24px;
-      border-radius: 50%;
-      background: var(--primary);
-      color: #fff;
-      font-size: .72rem;
-      font-weight: 800;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-    }
-    .oauth-step-body h4 { font-size: .85rem; font-weight: 700; margin-bottom: .18rem; }
-    .oauth-step-body p  { font-size: .79rem; color: var(--muted); margin: 0; line-height: 1.5; }
-
-    /* ── Provider badge ───────────────────────────────────── */
-    .provider-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: .45rem;
-      padding: .35rem .8rem;
-      border-radius: 99px;
-      font-size: .78rem;
-      font-weight: 700;
-      margin-bottom: 1rem;
-    }
-    .provider-google { background: rgba(234,67,53,.1); color: #ea4335; border: 1px solid rgba(234,67,53,.2); }
-    .provider-github { background: rgba(255,255,255,.06); color: #e2e8f0; border: 1px solid rgba(255,255,255,.12); }
-    .provider-facebook { background: rgba(24,119,242,.1); color: #1877f2; border: 1px solid rgba(24,119,242,.2); }
-  </style>
 </head>
-<body>
+<body class="documentation-page">
+<a class="skip-link" href="#main-content">Skip to content</a>
 
 <!-- ── NAV ─────────────────────────────────────────────────── -->
-<nav id="nav">
+<nav id="nav" aria-label="Main navigation">
   <div style="display:flex;align-items:center;gap:.75rem">
-    <button id="menu-toggle"><i class="fa-solid fa-bars"></i> Menu</button>
+    <button id="menu-toggle" type="button" aria-controls="sidebar" aria-expanded="false"><i class="fa-solid fa-bars"></i> Menu</button>
     <a href="index.html" class="nav-brand">
-      <div class="logo-icon"><i class="fa-solid fa-bolt"></i></div>
+      <span class="logo-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M13.5 2 4 13h7l-.5 9L20 10h-7l.5-8Z"/></svg></span>
       <span>RapidAuth</span>
     </a>
   </div>
   <div class="nav-links">
     <a href="index.html">Home</a>
     <a href="documentation.html" class="active">Docs</a>
-    <a href="https://pypi.org/project/rapidauth/" target="_blank">PyPI</a>
-    <a href="https://github.com/pypi-packages-qaxxorovxd/rapidauth" target="_blank">GitHub</a>
+    <a href="https://pypi.org/project/rapidauth/" target="_blank" rel="noopener noreferrer">PyPI</a>
+    <a href="https://github.com/pypi-packages-qaxxorovxd/rapidauth" target="_blank" rel="noopener noreferrer">GitHub</a>
   </div>
   <div class="nav-actions">
-    <span class="nav-version">v1.0.2</span>
-    <a href="https://github.com/pypi-packages-qaxxorovxd/rapidauth" target="_blank" class="btn btn-outline btn-sm"><i class="fa-brands fa-github"></i> Star</a>
+    <button class="theme-toggle" type="button" aria-label="Switch color theme" title="Switch color theme"><span aria-hidden="true">◐</span></button>
+    <span class="nav-version">v1.0.3</span>
+    <a href="https://github.com/pypi-packages-qaxxorovxd/rapidauth" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm"><i class="fa-brands fa-github"></i> Star</a>
   </div>
 </nav>
 
-<div id="overlay"></div>
+<div id="overlay" hidden></div>
+<div class="mobile-docbar"><span>Documentation</span><span id="current-section">Introduction</span></div>
 
 <!-- ── DOCS LAYOUT ──────────────────────────────────────────── -->
 <div class="docs-layout">
 
   <!-- ── SIDEBAR ────────────────────────────────────────────── -->
-  <aside id="sidebar">
+  <aside id="sidebar" aria-label="Documentation navigation">
+    <div class="sidebar-heading"><a href="#introduction">Documentation</a><button id="close-menu" type="button" aria-label="Close navigation">×</button></div>
     <div class="sidebar-search">
       <div class="search-wrap">
         <i class="fa-solid fa-magnifying-glass"></i>
-        <input id="doc-search" type="text" placeholder="Search docs..." autocomplete="off" />
+        <input id="doc-search" type="search" aria-label="Search documentation" placeholder="Find in docs…" autocomplete="off" aria-describedby="search-status" /><kbd aria-hidden="true">/</kbd>
       </div>
     </div>
-    <nav class="sidebar-nav">
+    <p id="search-status" class="search-status" role="status" aria-live="polite"></p>
+    <nav class="sidebar-nav" aria-label="Documentation sections">
 
       <!-- Getting Started -->
       <div class="sidebar-group">
-        <button class="group-toggle">
+        <button class="group-toggle" type="button" aria-expanded="true">
           <span class="group-label">Getting Started</span>
           <i class="fa-solid fa-chevron-down group-arrow"></i>
         </button>
@@ -465,7 +77,7 @@
 
       <!-- Core Concepts -->
       <div class="sidebar-group">
-        <button class="group-toggle">
+        <button class="group-toggle" type="button" aria-expanded="true">
           <span class="group-label">Core Concepts</span>
           <i class="fa-solid fa-chevron-down group-arrow"></i>
         </button>
@@ -478,7 +90,7 @@
 
       <!-- API Reference -->
       <div class="sidebar-group">
-        <button class="group-toggle">
+        <button class="group-toggle" type="button" aria-expanded="true">
           <span class="group-label">API Reference</span>
           <i class="fa-solid fa-chevron-down group-arrow"></i>
         </button>
@@ -495,7 +107,7 @@
 
       <!-- Social Login -->
       <div class="sidebar-group">
-        <button class="group-toggle">
+        <button class="group-toggle" type="button" aria-expanded="true">
           <span class="group-label">Social Login</span>
           <i class="fa-solid fa-chevron-down group-arrow"></i>
         </button>
@@ -510,7 +122,7 @@
 
       <!-- Security -->
       <div class="sidebar-group">
-        <button class="group-toggle">
+        <button class="group-toggle" type="button" aria-expanded="true">
           <span class="group-label">Security</span>
           <i class="fa-solid fa-chevron-down group-arrow"></i>
         </button>
@@ -523,7 +135,7 @@
 
       <!-- Advanced -->
       <div class="sidebar-group">
-        <button class="group-toggle">
+        <button class="group-toggle" type="button" aria-expanded="true">
           <span class="group-label">Advanced</span>
           <i class="fa-solid fa-chevron-down group-arrow"></i>
         </button>
@@ -537,8 +149,10 @@
     </nav>
   </aside>
 
+  <aside class="page-toc" aria-label="On this page"><p class="page-toc-title">On this page</p><nav id="page-toc-links"></nav><div class="toc-help"><p>Building something?</p><a href="https://github.com/pypi-packages-qaxxorovxd/rapidauth/issues" target="_blank" rel="noopener noreferrer">Discuss on GitHub</a></div></aside>
+
   <!-- ── CONTENT ─────────────────────────────────────────────── -->
-  <main class="docs-content">
+  <main class="docs-content" id="main-content" tabindex="-1">
     <div class="content-inner">
       <div class="breadcrumb">
         <a href="index.html">RapidAuth</a>
@@ -553,7 +167,12 @@
       <!-- Introduction -->
       <section class="doc-section" id="introduction">
         <div class="section-category">Getting Started</div>
-        <h2>Introduction</h2>
+        <h1>Build with RapidAuth.</h1>
+        <p class="doc-lead">From your first login to a complete authentication flow.</p>
+        <div class="quick-links">
+          <a href="#installation"><span class="quick-icon" aria-hidden="true">⌘</span><strong>Get started</strong><span>Install and set up your project</span></a>
+          <a href="#api-register"><span class="quick-icon" aria-hidden="true">{ }</span><strong>API reference</strong><span>Explore authentication endpoints</span></a>
+        </div>
         <p>RapidAuth is a <strong>pure backend</strong> authentication framework for FastAPI. It exposes a clean JSON REST API — no HTML pages, no server-side form rendering. You plug it into your FastAPI application and immediately get a complete, production-grade auth system.</p>
         <p>Your frontend (React, Vue, Next.js, mobile app) talks to the endpoints over HTTP. RapidAuth handles everything else.</p>
 
@@ -572,7 +191,7 @@
           <table>
             <thead><tr><th>Method</th><th>Endpoint</th><th>Description</th></tr></thead>
             <tbody>
-              <tr><td><span class="method method-post">POST</span></td><td>/auth/register</td><td>Create account, return token pair</td></tr>
+              <tr><td><span class="method method-post">POST</span></td><td>/auth/register</td><td>Create account; return tokens only when email verification is not required</td></tr>
               <tr><td><span class="method method-post">POST</span></td><td>/auth/login</td><td>Login with username or email + password</td></tr>
               <tr><td><span class="method method-get">GET</span></td><td>/auth/me</td><td>Return current authenticated user</td></tr>
               <tr><td><span class="method method-post">POST</span></td><td>/auth/refresh</td><td>Issue new token pair, revoke old refresh</td></tr>
@@ -583,7 +202,7 @@
               <tr><td><span class="method method-get">GET</span></td><td>/auth/verify-email</td><td>Verify email — returns JSON</td></tr>
               <tr><td><span class="method method-post">POST</span></td><td>/auth/verify-email</td><td>Verify email with token in body</td></tr>
               <tr><td><span class="method method-post">POST</span></td><td>/auth/resend-verification</td><td>Resend verification email</td></tr>
-              <tr><td><span class="method method-post">POST</span></td><td>/auth/revoke-all</td><td>Revoke all refresh tokens for user</td></tr>
+              <tr><td><span class="method method-post">POST</span></td><td>/auth/revoke-all</td><td>Revoke all sessions and tokens for user</td></tr>
               <tr><td><span class="method method-get">GET</span></td><td>/auth/{provider}/login</td><td>Redirect to OAuth2 provider</td></tr>
               <tr><td><span class="method method-get">GET</span></td><td>/auth/{provider}/callback</td><td>Handle OAuth2 callback</td></tr>
             </tbody>
@@ -601,7 +220,7 @@
 
         <div class="code-block">
           <div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">bash</span></div>
-          <button class="copy-btn">copy</button>
+          <button type="button" class="copy-btn" aria-label="Copy code">copy</button>
           <pre><code class="language-bash"># Base package only
 pip install rapidauth
 
@@ -619,7 +238,7 @@ pip install "rapidauth[all]"</code></pre>
         <p>Generate a complete working project in seconds:</p>
         <div class="code-block">
           <div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">bash</span></div>
-          <button class="copy-btn">copy</button>
+          <button type="button" class="copy-btn" aria-label="Copy code">copy</button>
           <pre><code class="language-bash">rapidauth --default-setup sqlite              # Tortoise ORM + SQLite
 rapidauth --default-setup sqlalchemy --async  # SQLAlchemy async
 rapidauth --default-setup postgresql --async  # SQLAlchemy + PostgreSQL
@@ -653,7 +272,7 @@ rapidauth version  # print installed version</code></pre>
         <h3>Tortoise ORM (recommended)</h3>
         <div class="code-block">
           <div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">python · models.py</span></div>
-          <button class="copy-btn">copy</button>
+          <button type="button" class="copy-btn" aria-label="Copy code">copy</button>
           <pre><code class="language-python">from tortoise import fields
 from tortoise.models import Model
 
@@ -674,7 +293,7 @@ class User(Model):
 
         <div class="code-block">
           <div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">python · main.py</span></div>
-          <button class="copy-btn">copy</button>
+          <button type="button" class="copy-btn" aria-label="Copy code">copy</button>
           <pre><code class="language-python">from contextlib import asynccontextmanager
 from fastapi import FastAPI, Depends
 from tortoise.contrib.fastapi import RegisterTortoise
@@ -710,7 +329,7 @@ async def profile(user = Depends(get_current_user)):
         <h3>SQLAlchemy async</h3>
         <div class="code-block">
           <div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">python · main.py</span></div>
-          <button class="copy-btn">copy</button>
+          <button type="button" class="copy-btn" aria-label="Copy code">copy</button>
           <pre><code class="language-python">from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
@@ -839,7 +458,7 @@ app.include_router(auth.router)</code></pre>
         <h3>Configuration</h3>
         <div class="code-block">
           <div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">python</span></div>
-          <button class="copy-btn">copy</button>
+          <button type="button" class="copy-btn" aria-label="Copy code">copy</button>
           <pre><code class="language-python">auth = RapidAuth(
     user_model=User,
     jwt_secret="your-secret",          # shorthand
@@ -857,7 +476,7 @@ app.include_router(auth.router)</code></pre>
         <h3>Refresh token delivery</h3>
         <div class="code-block">
           <div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">python</span></div>
-          <button class="copy-btn">copy</button>
+          <button type="button" class="copy-btn" aria-label="Copy code">copy</button>
           <pre><code class="language-python">auth = RapidAuth(
     ...
     # "body"   → refresh_token in JSON response body (default, easiest for SPAs)
@@ -878,54 +497,29 @@ app.include_router(auth.router)</code></pre>
 
       <!-- Session Management -->
       <section class="doc-section" id="session-management">
+        <p>OAuth callbacks require a browser-bound, single-use state with a 10-minute expiry. Start login in the browser and preserve its HTTP-only cookie. The provider must return a verified email.</p>
         <div class="section-category">Core Concepts</div>
         <h2>Session Management</h2>
-        <p>Refresh tokens are persisted in a <strong>token store</strong>. The default is an in-memory dictionary — sufficient for development and single-process deployments.</p>
-        <div class="callout callout-warning">
-          <i class="fa-solid fa-triangle-exclamation callout-icon"></i>
-          <p>The default in-memory store is lost on server restart. Use a Redis store for production multi-process deployments.</p>
-        </div>
-
-        <h3>Custom store interface</h3>
-        <p>Implement these four methods to plug in any backend:</p>
+        <p>Sessions, refresh tokens, email/reset tokens and OAuth state all use the same token store. The default in-memory store is for a single process and loses sessions on restart.</p>
+        <h3>Persistent store for workers on one host</h3>
+        <p>Every worker must use the same absolute database path and JWT secret.</p>
         <div class="code-block">
-          <div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">python · redis_store.py</span></div>
-          <button class="copy-btn">copy</button>
-          <pre><code class="language-python">from datetime import datetime, timezone
-
-class RedisTokenStore:
-    def __init__(self, redis):
-        self.redis = redis
-
-    async def save(self, token_hash: str, user_id: str, expires_at: datetime) -> None:
-        """Persist a refresh token hash with its owner and expiry."""
-        ttl = int((expires_at - datetime.now(timezone.utc)).total_seconds())
-        await self.redis.setex(f"rt:{token_hash}", ttl, user_id)
-
-    async def get(self, token_hash: str) -> dict | None:
-        """Return {"user_id": "..."} if the token exists, else None."""
-        val = await self.redis.get(f"rt:{token_hash}")
-        return {"user_id": val.decode()} if val else None
-
-    async def delete(self, token_hash: str) -> None:
-        """Delete a single token (called on rotation or explicit logout)."""
-        await self.redis.delete(f"rt:{token_hash}")
-
-    async def revoke_all_for_user(self, user_id: str) -> None:
-        """Revoke all tokens for a user (POST /auth/revoke-all)."""
-        # Implement with a user→tokens reverse index if needed
-        pass
-
-# Usage
-import redis.asyncio as aioredis
-redis_client = aioredis.from_url("redis://localhost")
+          <pre><code class="language-python">import os
+from rapidauth import RapidAuth
+from rapidauth.jwt import SQLiteTokenStore
 
 auth = RapidAuth(
     user_model=User,
-    jwt_secret="...",
-    token_store=RedisTokenStore(redis_client),
+    jwt_secret=os.environ["JWT_SECRET"],
+    token_store=SQLiteTokenStore(os.environ["AUTH_TOKEN_DB"]),
+    # get_db=get_db,  # required for SQLAlchemy models
 )</code></pre>
         </div>
+        <h3>Custom store interface</h3>
+        <p>For multiple hosts, implement a shared Redis/database store with five async methods: <code>save(key, user_id, expires_at)</code>, <code>get(key)</code>, <code>consume(key)</code>, <code>delete(key)</code>, and <code>revoke_all_for_user(user_id)</code>.</p>
+        <p><code>consume</code> must atomically return and delete an unexpired entry across all workers. Separate get/delete calls are not sufficient. Both get and consume return an entry containing <code>user_id</code>, or None. User-wide revocation must remove every entry for that user.</p>
+        <p>Logout revokes the whole login session. Password change/reset and revoke-all invalidate all previous sessions. Sessions have an absolute lifetime of the larger configured access/refresh TTL; rotation never recreates or extends a revoked session.</p>
+        <p><strong>Upgrade:</strong> existing JWTs require a fresh login because they lack session/password claims. Custom stores must add atomic consume and user-wide revocation. Update every worker together.</p>
       </section>
 
       <!-- ══════════════════════════════════════════════════════
@@ -937,6 +531,7 @@ auth = RapidAuth(
       <section class="doc-section" id="api-register">
         <div class="section-category">API Reference</div>
         <h2>Register User</h2>
+        <p>When <code>email_verification_required=True</code>, registration returns HTTP 201 with a message and no tokens. Verify the email, then log in. bcrypt passwords are limited to 72 UTF-8 bytes; longer values return HTTP 422.</p>
         <div class="endpoint-box">
           <div class="endpoint-header">
             <span class="method method-post">POST</span>
@@ -952,14 +547,14 @@ auth = RapidAuth(
               <tr><td class="param-name">password</td><td class="param-type">string</td><td class="param-req"><span class="badge badge-red">required</span></td><td>Minimum 8 characters</td></tr>
             </tbody></table></div>
             <h4>Response <span class="badge badge-green" style="font-size:.65rem">201</span></h4>
-            <div class="code-block"><div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">json</span></div><button class="copy-btn">copy</button><pre><code class="language-json">{
+            <div class="code-block"><div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">json</span></div><button type="button" class="copy-btn" aria-label="Copy code">copy</button><pre><code class="language-json">{
   "access_token":  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
   "refresh_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
   "token_type":    "bearer"
 }</code></pre></div>
           </div>
         </div>
-        <div class="code-block"><div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">bash · curl example</span></div><button class="copy-btn">copy</button><pre><code class="language-bash">curl -X POST http://localhost:8000/auth/register \
+        <div class="code-block"><div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">bash · curl example</span></div><button type="button" class="copy-btn" aria-label="Copy code">copy</button><pre><code class="language-bash">curl -X POST http://localhost:8000/auth/register \
   -H "Content-Type: application/json" \
   -d '{"username":"alice","email":"alice@example.com","password":"AlicePass1!"}'</code></pre></div>
       </section>
@@ -991,7 +586,7 @@ auth = RapidAuth(
             </tbody></table></div>
           </div>
         </div>
-        <div class="code-block"><div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">bash</span></div><button class="copy-btn">copy</button><pre><code class="language-bash">curl -X POST http://localhost:8000/auth/login \
+        <div class="code-block"><div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">bash</span></div><button type="button" class="copy-btn" aria-label="Copy code">copy</button><pre><code class="language-bash">curl -X POST http://localhost:8000/auth/login \
   -H "Content-Type: application/json" \
   -d '{"username":"alice","password":"AlicePass1!"}'</code></pre></div>
       </section>
@@ -1009,10 +604,10 @@ auth = RapidAuth(
             <span class="endpoint-desc">Bearer token</span>
           </div>
           <div class="endpoint-body">
-            <p>Blacklists the current access token's <code>jti</code> and clears any refresh token cookies. The token is immediately invalid — no need to wait for expiry.</p>
+            <p>Revokes the current login session, including its refresh tokens, and clears cookies using the configured path and domain.</p>
           </div>
         </div>
-        <div class="code-block"><div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">bash</span></div><button class="copy-btn">copy</button><pre><code class="language-bash">curl -X POST http://localhost:8000/auth/logout \
+        <div class="code-block"><div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">bash</span></div><button type="button" class="copy-btn" aria-label="Copy code">copy</button><pre><code class="language-bash">curl -X POST http://localhost:8000/auth/logout \
   -H "Authorization: Bearer YOUR_ACCESS_TOKEN"</code></pre></div>
       </section>
 
@@ -1032,7 +627,7 @@ auth = RapidAuth(
             <p>Issues a new token pair. The old refresh token is <strong>immediately revoked</strong> — any replay attempt returns <code>401</code>. Accepts token from body or <code>refresh_token</code> cookie.</p>
           </div>
         </div>
-        <div class="code-block"><div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">bash</span></div><button class="copy-btn">copy</button><pre><code class="language-bash">curl -X POST http://localhost:8000/auth/refresh \
+        <div class="code-block"><div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">bash</span></div><button type="button" class="copy-btn" aria-label="Copy code">copy</button><pre><code class="language-bash">curl -X POST http://localhost:8000/auth/refresh \
   -H "Content-Type: application/json" \
   -d '{"refresh_token":"YOUR_REFRESH_TOKEN"}'</code></pre></div>
       </section>
@@ -1096,7 +691,7 @@ auth = RapidAuth(
           </div>
         </div>
 
-        <div class="code-block"><div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">bash · full flow</span></div><button class="copy-btn">copy</button><pre><code class="language-bash"># 1. Request reset
+        <div class="code-block"><div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">bash · full flow</span></div><button type="button" class="copy-btn" aria-label="Copy code">copy</button><pre><code class="language-bash"># 1. Request reset
 curl -X POST http://localhost:8000/auth/reset-password \
   -H "Content-Type: application/json" \
   -d '{"email":"alice@example.com"}'
@@ -1158,7 +753,7 @@ curl -X POST http://localhost:8000/auth/reset-password/confirm \
         <div class="oauth-step"><div class="oauth-step-num">5</div><div class="oauth-step-body"><h4>Copy Client ID and Secret</h4><p>Download the credentials JSON or copy the <strong>Client ID</strong> and <strong>Client Secret</strong> values.</p></div></div>
 
         <h3>Step 2 — Configure RapidAuth</h3>
-        <div class="code-block"><div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">python</span></div><button class="copy-btn">copy</button><pre><code class="language-python">auth = RapidAuth(
+        <div class="code-block"><div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">python</span></div><button type="button" class="copy-btn" aria-label="Copy code">copy</button><pre><code class="language-python">auth = RapidAuth(
     user_model=User,
     jwt_secret="your-secret",
     social_auth={
@@ -1177,7 +772,7 @@ curl -X POST http://localhost:8000/auth/reset-password/confirm \
           <tr><td><span class="method method-get">GET</span></td><td>/auth/google/callback</td><td>Handles callback, creates/logs in user, returns token pair</td></tr>
         </tbody></table></div>
 
-        <div class="code-block"><div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">javascript · frontend</span></div><button class="copy-btn">copy</button><pre><code class="language-javascript">// Redirect user to Google login
+        <div class="code-block"><div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">javascript · frontend</span></div><button type="button" class="copy-btn" aria-label="Copy code">copy</button><pre><code class="language-javascript">// Redirect user to Google login
 window.location.href = "https://api.myapp.com/auth/google/login";
 
 // After Google redirects to your callback URL, RapidAuth
@@ -1207,7 +802,7 @@ window.location.href = "https://api.myapp.com/auth/google/login";
         <div class="oauth-step"><div class="oauth-step-num">4</div><div class="oauth-step-body"><h4>Generate a Client Secret</h4><p>On the app settings page, click <strong>Generate a new client secret</strong>. Copy it immediately — it won't be shown again.</p></div></div>
 
         <h3>Step 2 — Configure RapidAuth</h3>
-        <div class="code-block"><div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">python</span></div><button class="copy-btn">copy</button><pre><code class="language-python">auth = RapidAuth(
+        <div class="code-block"><div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">python</span></div><button type="button" class="copy-btn" aria-label="Copy code">copy</button><pre><code class="language-python">auth = RapidAuth(
     user_model=User,
     jwt_secret="your-secret",
     social_auth={
@@ -1248,7 +843,7 @@ window.location.href = "https://api.myapp.com/auth/google/login";
         <div class="oauth-step"><div class="oauth-step-num">4</div><div class="oauth-step-body"><h4>Go Live</h4><p>Toggle your app to <strong>Live mode</strong> before production. In development mode, only test users can authenticate.</p></div></div>
 
         <h3>Configure RapidAuth</h3>
-        <div class="code-block"><div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">python</span></div><button class="copy-btn">copy</button><pre><code class="language-python">auth = RapidAuth(
+        <div class="code-block"><div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">python</span></div><button type="button" class="copy-btn" aria-label="Copy code">copy</button><pre><code class="language-python">auth = RapidAuth(
     user_model=User,
     jwt_secret="your-secret",
     social_auth={
@@ -1276,7 +871,7 @@ window.location.href = "https://api.myapp.com/auth/google/login";
           <div class="flow-step"><div class="flow-line"><div class="flow-dot"></div><div class="flow-connector"></div></div><div class="flow-body"><h4>3. Authorization code returned</h4><p>Provider redirects to <code>GET /auth/{provider}/callback?code=…</code>. RapidAuth receives the authorization code.</p></div></div>
           <div class="flow-step"><div class="flow-line"><div class="flow-dot"></div><div class="flow-connector"></div></div><div class="flow-body"><h4>4. Token exchange</h4><p>RapidAuth exchanges the code for an access token with the provider's token endpoint.</p></div></div>
           <div class="flow-step"><div class="flow-line"><div class="flow-dot"></div><div class="flow-connector"></div></div><div class="flow-body"><h4>5. User info retrieved</h4><p>RapidAuth calls the provider's user info endpoint to get email and username.</p></div></div>
-          <div class="flow-step"><div class="flow-line"><div class="flow-dot"></div><div class="flow-connector"></div></div><div class="flow-body"><h4>6. Account created or retrieved</h4><p>If a user with this email exists → log them in. If not → create a new account automatically with <code>is_verified=True</code>.</p></div></div>
+          <div class="flow-step"><div class="flow-line"><div class="flow-dot"></div><div class="flow-connector"></div></div><div class="flow-body"><h4>6. Account created or retrieved</h4><p>Require a verified provider email and provider identity. Reject inactive accounts. Reuse the matching email account or create a verified user.</p></div></div>
           <div class="flow-step"><div class="flow-line"><div class="flow-dot"></div></div><div class="flow-body"><h4>7. Token pair returned</h4><p>RapidAuth returns <code>{"access_token":"…","refresh_token":"…"}</code>. Frontend stores and uses these for subsequent API calls.</p></div></div>
         </div>
 
@@ -1292,7 +887,7 @@ window.location.href = "https://api.myapp.com/auth/google/login";
         <h2>Environment Variables</h2>
         <p>Never hard-code secrets in source code. Use environment variables loaded from a <code>.env</code> file.</p>
 
-        <div class="code-block"><div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">env · .env</span></div><button class="copy-btn">copy</button><pre><code># JWT
+        <div class="code-block"><div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">env · .env</span></div><button type="button" class="copy-btn" aria-label="Copy code">copy</button><pre><code># JWT
 JWT_SECRET=your-very-long-random-secret-min-32-chars
 JWT_ACCESS_EXPIRE=900
 JWT_REFRESH_EXPIRE=604800
@@ -1327,7 +922,7 @@ FACEBOOK_REDIRECT_URI=https://api.myapp.com/auth/facebook/callback
 # Database
 DATABASE_URL=postgresql+asyncpg://user:pass@localhost/mydb</code></pre></div>
 
-        <div class="code-block"><div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">python · config.py</span></div><button class="copy-btn">copy</button><pre><code class="language-python">import os
+        <div class="code-block"><div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">python · config.py</span></div><button type="button" class="copy-btn" aria-label="Copy code">copy</button><pre><code class="language-python">import os
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -1376,7 +971,7 @@ auth = RapidAuth(
           <tr><td><span class="badge badge-cyan">argon2</span></td><td>—</td><td>Winner of Password Hashing Competition 2015</td><td>Slightly slower</td></tr>
         </tbody></table></div>
 
-        <div class="code-block"><div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">python</span></div><button class="copy-btn">copy</button><pre><code class="language-python">auth = RapidAuth(
+        <div class="code-block"><div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">python</span></div><button type="button" class="copy-btn" aria-label="Copy code">copy</button><pre><code class="language-python">auth = RapidAuth(
     user_model=User,
     jwt_secret="...",
     password_hasher="bcrypt",   # "bcrypt" (default) | "argon2"
@@ -1406,7 +1001,7 @@ valid  = auth.verify_password("my-password", hashed)  # True</code></pre></div>
           <tr><td>Password reset token</td><td>1 hour</td><td>Not configurable</td><td>Single-use, invalidated on success.</td></tr>
         </tbody></table></div>
 
-        <div class="code-block"><div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">python</span></div><button class="copy-btn">copy</button><pre><code class="language-python">auth = RapidAuth(
+        <div class="code-block"><div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">python</span></div><button type="button" class="copy-btn" aria-label="Copy code">copy</button><pre><code class="language-python">auth = RapidAuth(
     user_model=User,
     jwt={
         "secret":         "your-secret",
@@ -1432,7 +1027,7 @@ valid  = auth.verify_password("my-password", hashed)  # True</code></pre></div>
           <li>Returns <code>HTTP 429</code> during lockout.</li>
         </ul>
 
-        <div class="code-block"><div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">python</span></div><button class="copy-btn">copy</button><pre><code class="language-python">auth = RapidAuth(
+        <div class="code-block"><div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">python</span></div><button type="button" class="copy-btn" aria-label="Copy code">copy</button><pre><code class="language-python">auth = RapidAuth(
     user_model=User,
     jwt_secret="...",
     rate_limit={
@@ -1459,7 +1054,7 @@ valid  = auth.verify_password("my-password", hashed)  # True</code></pre></div>
         <h2>Middleware Usage</h2>
         <p>RapidAuth provides an <code>AuthMiddleware</code> that populates <code>request.state.user</code> on every request — useful for logging, analytics, or global access control.</p>
 
-        <div class="code-block"><div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">python</span></div><button class="copy-btn">copy</button><pre><code class="language-python">auth.add_middleware(app)
+        <div class="code-block"><div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">python</span></div><button type="button" class="copy-btn" aria-label="Copy code">copy</button><pre><code class="language-python">auth.add_middleware(app)
 
 @app.get("/")
 async def home(request: Request):
@@ -1481,7 +1076,7 @@ async def log_requests(request: Request, call_next):
         </div>
 
         <h3>RBAC with dependency injection</h3>
-        <div class="code-block"><div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">python</span></div><button class="copy-btn">copy</button><pre><code class="language-python">from fastapi import Depends
+        <div class="code-block"><div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">python</span></div><button type="button" class="copy-btn" aria-label="Copy code">copy</button><pre><code class="language-python">from fastapi import Depends
 from rapidauth.exceptions import PermissionDeniedError
 
 def require_role(*roles: str):
@@ -1512,7 +1107,7 @@ async def staff(user = Depends(require_role("admin", "moderator"))):
 
         <h3>Custom field names</h3>
         <p>If your User model uses different column names than the defaults:</p>
-        <div class="code-block"><div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">python</span></div><button class="copy-btn">copy</button><pre><code class="language-python">auth = RapidAuth(
+        <div class="code-block"><div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">python</span></div><button type="button" class="copy-btn" aria-label="Copy code">copy</button><pre><code class="language-python">auth = RapidAuth(
     user_model=User,
     jwt_secret="...",
     # Override field names to match your model
@@ -1526,7 +1121,7 @@ async def staff(user = Depends(require_role("admin", "moderator"))):
 )</code></pre></div>
 
         <h3>Programmatic user management</h3>
-        <div class="code-block"><div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">python</span></div><button class="copy-btn">copy</button><pre><code class="language-python">manager = auth.manager
+        <div class="code-block"><div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">python</span></div><button type="button" class="copy-btn" aria-label="Copy code">copy</button><pre><code class="language-python">manager = auth.manager
 
 # Create user (e.g. in a seed script)
 user = await auth.create_user(
@@ -1572,7 +1167,7 @@ ok     = auth.verify_password("password", hashed)</code></pre></div>
           <p><strong>RuntimeError: No TortoiseContext is currently active.</strong><br>
           This happens when using <code>Tortoise.init()</code> or the old <code>register_tortoise()</code> without the global fallback. Fix: use <code>RegisterTortoise</code> inside a FastAPI <code>lifespan</code> as shown in the <a href="#project-setup">Project Setup</a> section.</p>
         </div>
-        <div class="code-block"><div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">python · ✅ correct for Tortoise 1.x</span></div><button class="copy-btn">copy</button><pre><code class="language-python">from tortoise.contrib.fastapi import RegisterTortoise
+        <div class="code-block"><div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">python · ✅ correct for Tortoise 1.x</span></div><button type="button" class="copy-btn" aria-label="Copy code">copy</button><pre><code class="language-python">from tortoise.contrib.fastapi import RegisterTortoise
 
 @asynccontextmanager
 async def lifespan(app):
@@ -1586,7 +1181,7 @@ async def lifespan(app):
 
 app = FastAPI(lifespan=lifespan)</code></pre></div>
 
-        <div class="code-block"><div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">python · ❌ broken with Tortoise 1.x</span></div><button class="copy-btn">copy</button><pre><code class="language-python"># DON'T use register_tortoise() or Tortoise.init() without the global fallback
+        <div class="code-block"><div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">python · ❌ broken with Tortoise 1.x</span></div><button type="button" class="copy-btn" aria-label="Copy code">copy</button><pre><code class="language-python"># DON'T use register_tortoise() or Tortoise.init() without the global fallback
 from tortoise.contrib.fastapi import register_tortoise
 
 register_tortoise(app, ...)  # broken in Tortoise 1.x — no global context set
@@ -1607,19 +1202,20 @@ await Tortoise.init(db_url="...", modules={"models": [...]})  # no global fallba
 <!-- ── FOOTER ───────────────────────────────────────────────── -->
 <footer>
   <div class="container">
-    <div class="footer-logo"><div class="logo-icon"><i class="fa-solid fa-bolt"></i></div>RapidAuth</div>
+    <div class="footer-logo"><span class="logo-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M13.5 2 4 13h7l-.5 9L20 10h-7l.5-8Z"/></svg></span>RapidAuth</div>
     <p class="footer-tagline">Professional authentication framework for FastAPI</p>
     <div class="footer-links">
-      <a href="https://pypi.org/project/rapidauth/" target="_blank"><i class="fa-solid fa-box"></i> PyPI</a>
-      <a href="https://github.com/pypi-packages-qaxxorovxd/rapidauth" target="_blank"><i class="fa-brands fa-github"></i> GitHub</a>
-      <a href="https://github.com/pypi-packages-qaxxorovxd/rapidauth/issues" target="_blank"><i class="fa-solid fa-bug"></i> Issues</a>
+      <a href="https://pypi.org/project/rapidauth/" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-box"></i> PyPI</a>
+      <a href="https://github.com/pypi-packages-qaxxorovxd/rapidauth" target="_blank" rel="noopener noreferrer"><i class="fa-brands fa-github"></i> GitHub</a>
+      <a href="https://github.com/pypi-packages-qaxxorovxd/rapidauth/issues" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-bug"></i> Issues</a>
       <a href="index.html"><i class="fa-solid fa-house"></i> Home</a>
-      <a href="https://beacons.ai/qaxxorovxd" target="_blank"><i class="fa-solid fa-user"></i> qaxxorovxd</a>
+      <a href="https://beacons.ai/qaxxorovxd" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-user"></i> qaxxorovxd</a>
     </div>
-    <p class="footer-copy">Built by <a href="https://beacons.ai/qaxxorovxd" target="_blank">qaxxorovxd</a> &nbsp;·&nbsp; MIT License &nbsp;·&nbsp; v1.0.2</p>
+    <p class="footer-copy">Built by <a href="https://beacons.ai/qaxxorovxd" target="_blank" rel="noopener noreferrer">qaxxorovxd</a> &nbsp;·&nbsp; MIT License &nbsp;·&nbsp; v1.0.3</p>
   </div>
 </footer>
 
 <script src="docs.js" defer></script>
+<div class="sr-only" id="copy-status" role="status" aria-live="polite"></div>
 </body>
 </html>

@@ -1,13 +1,16 @@
 from __future__ import annotations
 
 from typing import Any, Callable, Dict, Optional
+from datetime import datetime, timedelta, timezone
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response, status
 from fastapi.responses import RedirectResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from rapidauth.config.settings import RapidAuthSettings
-from rapidauth.exceptions import UserNotFoundError
+from rapidauth.exceptions import AuthException
+from rapidauth.utils.helpers import hash_token
 from rapidauth.managers.rate_limit import RateLimiter
 from rapidauth.managers.user import UserManager
 from rapidauth.schemas.auth import (
@@ -41,8 +44,13 @@ def _build_verify_url(settings: RapidAuthSettings, token: str) -> str:
     GET /auth/verify-email endpoint which verifies the token inline and
     returns JSON — useful during development without a frontend.
     """
-    base = (settings.verify_email_url or f"{settings.base_url.rstrip('/')}/auth/verify-email").rstrip("/")
-    return f"{base}?token={token}"
+    base = settings.verify_email_url or (
+        f"{settings.base_url.rstrip('/')}{settings.router_prefix}/verify-email"
+    )
+    parts = urlsplit(base)
+    query = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True) if k != "token"]
+    query.append(("token", token))
+    return urlunsplit(parts._replace(query=urlencode(query)))
 
 
 def _build_reset_url(settings: RapidAuthSettings, token: str) -> Optional[str]:
@@ -85,14 +93,10 @@ def build_router(
         from rapidauth.exceptions import TokenInvalidError
         if token is None:
             raise TokenInvalidError()
-        payload = user_manager._jwt.decode_access(token)
-        user = await user_manager.get_by_id(payload["sub"], **extra)
-        if user is None:
-            raise UserNotFoundError()
-        return user
+        return await user_manager.get_current_user(token, **extra)
 
     # ── POST /register ────────────────────────────────────────────────────────
-    @router.post("/register", response_model=TokenSchema, status_code=status.HTTP_201_CREATED)
+    @router.post("/register", response_model=TokenSchema | MessageSchema, status_code=status.HTTP_201_CREATED)
     async def register(
         body: RegisterSchema,
         response: Response,
@@ -104,8 +108,6 @@ def build_router(
             password=body.password,
             **extra,
         )
-        access, refresh = await user_manager.create_token_pair(user)
-
         if email_sender and settings.email_verification_required:
             vtoken = await user_manager.create_verification_token(user)
             verify_url = _build_verify_url(settings, vtoken)
@@ -119,6 +121,9 @@ def build_router(
                 username=user_manager.get_username(user),
             )
 
+        if settings.email_verification_required:
+            return MessageSchema(message="Account created. Verify your email before logging in.")
+        access, refresh = await user_manager.create_token_pair(user)
         _set_cookies(response, settings, access, refresh)
         return _token_response(settings, access, refresh)
 
@@ -148,9 +153,14 @@ def build_router(
     async def logout(
         response: Response,
         token: Optional[str] = Depends(_get_token),
+        body: Optional[RefreshSchema] = None,
+        refresh_cookie: Optional[str] = Cookie(default=None, alias="refresh_token"),
     ) -> Any:
         if token:
-            user_manager._jwt.revoke(token)
+            await user_manager.revoke_token(token)
+        rt = (body.refresh_token if body else None) or refresh_cookie
+        if rt:
+            await user_manager.revoke_token(rt)
         _clear_cookies(response, settings)
         return MessageSchema(message="Logged out successfully")
 
@@ -218,9 +228,8 @@ def build_router(
         user = None
         if token:
             try:
-                payload = user_manager._jwt.decode_access(token)
-                user = await user_manager.get_by_id(payload["sub"], **extra)
-            except Exception:
+                user = await user_manager.get_current_user(token, **extra)
+            except AuthException:
                 pass
         elif body and body.email:
             user = await user_manager.get_by_email(body.email, **extra)
@@ -303,27 +312,62 @@ def _register_oauth_routes(
 ) -> None:
     import secrets as _secrets
 
-    async def get_extra_inner() -> Dict[str, Any]:
-        if extra_kwargs_factory is None:
+    if extra_kwargs_factory is not None:
+        async def get_extra_inner(db=Depends(extra_kwargs_factory)) -> Dict[str, Any]:
+            return {"session": db}
+    else:
+        async def get_extra_inner() -> Dict[str, Any]:
             return {}
-        return await extra_kwargs_factory() if callable(extra_kwargs_factory) else {}
+
+    cookie_name = f"rapidauth_oauth_{name}"
+    cookie_path = f"{settings.router_prefix}/{name}/callback"
 
     @router.get(f"/{name}/login", name=f"{name}_login")
-    async def oauth_login() -> Any:
-        state = _secrets.token_urlsafe(16)
-        return RedirectResponse(url=provider.get_auth_redirect_url(state=state))
+    async def oauth_login(request: Request) -> Any:
+        state = _secrets.token_urlsafe(32)
+        binding = _secrets.token_urlsafe(32)
+        await user_manager._token_store.save(
+            f"oauth:{name}:{hash_token(state)}", hash_token(binding),
+            datetime.now(timezone.utc) + timedelta(minutes=10),
+        )
+        redirect = RedirectResponse(url=provider.get_auth_redirect_url(state=state))
+        redirect.set_cookie(cookie_name, binding, max_age=600, httponly=True,
+                            secure=settings.cookie.secure or request.url.scheme == "https",
+                            samesite="lax", path=cookie_path)
+        return redirect
 
     @router.get(f"/{name}/callback", name=f"{name}_callback", response_model=TokenSchema)
     async def oauth_callback(
         code: str,
+        request: Request,
         response: Response,
+        state: Optional[str] = None,
         extra: Dict[str, Any] = Depends(get_extra_inner),
     ) -> Any:
+        binding = request.cookies.get(cookie_name)
+        if not state or not binding:
+            raise HTTPException(status_code=400, detail="Invalid OAuth state")
+        key = f"oauth:{name}:{hash_token(state)}"
+        entry = await user_manager._token_store.get(key)
+        if not entry or not _secrets.compare_digest(entry["user_id"], hash_token(binding)):
+            raise HTTPException(status_code=400, detail="Invalid OAuth state")
+        if await user_manager._token_store.consume(key) is None:
+            raise HTTPException(status_code=400, detail="OAuth state expired or already used")
+        response.delete_cookie(cookie_name, path=cookie_path)
         token_data = await provider.exchange_code(code)
         access_token = token_data.get("access_token")
+        if not access_token:
+            raise HTTPException(status_code=400, detail="OAuth provider did not return an access token")
         user_info = await provider.get_user_info(access_token)
 
         email = user_info.get("email")
+        if not email or user_info.get("email_verified") is not True or not user_info.get("provider_id"):
+            raise HTTPException(status_code=403, detail="OAuth requires a verified email and provider identity")
+        from pydantic import EmailStr, TypeAdapter, ValidationError
+        try:
+            email = str(TypeAdapter(EmailStr).validate_python(email))
+        except ValidationError:
+            raise HTTPException(status_code=403, detail="OAuth provider returned an invalid email")
         username = (
             user_info.get("username")
             or (email.split("@")[0] if email else f"{name}_user")
@@ -334,7 +378,7 @@ def _register_oauth_routes(
             import re
             from rapidauth.utils.helpers import generate_token
 
-            safe_username = re.sub(r"[^a-zA-Z0-9_-]", "_", username)[:30]
+            safe_username = re.sub(r"[^a-zA-Z0-9_-]", "_", username)[:30] or f"{name}_user"
             base_name = safe_username
             counter = 0
             while await user_manager.get_by_username(safe_username, **extra):
@@ -344,13 +388,19 @@ def _register_oauth_routes(
             user = await user_manager._db.create(
                 {
                     settings.username_field: safe_username,
-                    settings.email_field: email or f"{safe_username}@{name}.oauth",
+                    settings.email_field: email,
                     settings.password_field: user_manager.hash_password(generate_token(16)),
                     settings.is_active_field: True,
                     settings.is_verified_field: True,
                 },
                 **extra,
             )
+
+        if not user_manager.is_active(user):
+            from rapidauth.exceptions import AccountInactiveError
+            raise AccountInactiveError()
+        if not user_manager.is_verified(user):
+            user = await user_manager._db.update(user, {settings.is_verified_field: True}, **extra)
 
         at, rt = await user_manager.create_token_pair(user)
         _set_cookies(response, settings, at, rt)
@@ -380,8 +430,10 @@ def _set_cookies(
 
 
 def _clear_cookies(response: Response, settings: RapidAuthSettings) -> None:
-    response.delete_cookie("refresh_token")
-    response.delete_cookie("access_token")
+    for name in ("refresh_token", "access_token"):
+        response.delete_cookie(name, path=settings.cookie.path, domain=settings.cookie.domain,
+                               secure=settings.cookie.secure, httponly=settings.cookie.httponly,
+                               samesite=settings.cookie.samesite)
 
 
 def _token_response(settings: RapidAuthSettings, access: str, refresh: str) -> TokenSchema:
@@ -404,7 +456,6 @@ def _serialize_user(user: Any, mgr: UserManager) -> Dict[str, Any]:
 
 
 def _get_client_ip(request: Request) -> str:
-    forwarded = request.headers.get("X-Forwarded-For")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
+    # The ASGI server must normalize request.client using its trusted-proxy policy.
+    # Never trust a client-supplied forwarding header inside the auth library.
     return request.client.host if request.client else "unknown"

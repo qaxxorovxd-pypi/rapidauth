@@ -270,5 +270,9 @@ def run_tests() -> bool:
     return total_failed == 0
 
 
+def test_sqlalchemy_suite():
+    assert run_tests()
+
+
 if __name__ == "__main__":
     sys.exit(0 if run_tests() else 1)

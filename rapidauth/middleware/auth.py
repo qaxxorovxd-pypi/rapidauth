@@ -1,6 +1,11 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Optional
+import inspect
+from contextlib import asynccontextmanager, contextmanager
+
+from fastapi.concurrency import contextmanager_in_threadpool, run_in_threadpool
+from rapidauth.exceptions import AuthException
 
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
@@ -26,24 +31,48 @@ class AuthMiddleware(BaseHTTPMiddleware):
     - request.state.user.is_authenticated gives a clean bool check.
     """
 
-    def __init__(self, app, jwt_handler: "JWTHandler", user_manager: "UserManager") -> None:
+    def __init__(self, app, jwt_handler: "JWTHandler", user_manager: "UserManager", get_db=None) -> None:
         super().__init__(app)
         self._jwt = jwt_handler
         self._mgr = user_manager
+        self._get_db = get_db
+
+    @asynccontextmanager
+    async def _session(self):
+        """Own the same generator lifecycle as FastAPI's get_db dependency."""
+        factory = self._get_db
+        if factory is None:
+            yield {}
+        elif inspect.isasyncgenfunction(factory):
+            async with asynccontextmanager(factory)() as session:
+                yield {"session": session}
+        elif inspect.isgeneratorfunction(factory):
+            async with contextmanager_in_threadpool(contextmanager(factory)()) as session:
+                yield {"session": session}
+        else:
+            session = await factory() if inspect.iscoroutinefunction(factory) else await run_in_threadpool(factory)
+            if hasattr(session, "__aenter__"):
+                async with session as db:
+                    yield {"session": db}
+            elif hasattr(session, "__enter__"):
+                async with contextmanager_in_threadpool(session) as db:
+                    yield {"session": db}
+            else:
+                raise TypeError("Middleware get_db must yield a session or return a session context manager")
 
     async def dispatch(self, request: Request, call_next) -> Response:
         user = _AnonymousUser()
 
         token = self._extract_token(request)
         if token:
-            try:
-                payload = self._jwt.decode_access(token)
-                db_user = await self._mgr.get_by_id(payload.get("sub"))
-                if db_user is not None:
-                    db_user.is_authenticated = True  # type: ignore[attr-defined]
-                    user = db_user
-            except Exception:
-                pass  # Any auth failure → anonymous
+            async with self._session() as extra:
+                try:
+                    user = await self._mgr.get_current_user(token, **extra)
+                    user.is_authenticated = True
+                except AuthException:
+                    pass  # Invalid credentials are anonymous; DB errors must surface.
+                request.state.user = user
+                return await call_next(request)
 
         request.state.user = user
         return await call_next(request)

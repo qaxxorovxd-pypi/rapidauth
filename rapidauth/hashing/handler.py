@@ -27,6 +27,7 @@ class HashingHandler:
 
     def hash(self, password: str) -> str:
         """Return a salted hash of `password`."""
+        self.validate_password(password)
         if self._scheme == "bcrypt":
             import bcrypt
             return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt(rounds=12)).decode("utf-8")
@@ -35,10 +36,17 @@ class HashingHandler:
             ph = PasswordHasher()
             return ph.hash(password)
 
+    def validate_password(self, password: str) -> None:
+        if self._scheme == "bcrypt" and len(password.encode("utf-8")) > 72:
+            from fastapi import HTTPException
+            raise HTTPException(status_code=422, detail="bcrypt passwords must not exceed 72 UTF-8 bytes")
+
     def verify(self, plain: str, hashed: str) -> bool:
         """Timing-safe comparison of `plain` against `hashed`."""
         if self._scheme == "bcrypt":
             import bcrypt
+            if len(plain.encode("utf-8")) > 72:
+                return False
             try:
                 return bcrypt.checkpw(plain.encode("utf-8"), hashed.encode("utf-8"))
             except Exception:

@@ -14,130 +14,75 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/python.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/bash.min.js" defer></script>
   <link rel="stylesheet" href="styles.css" />
-  <style>
-    #hero{min-height:100vh;display:flex;align-items:center;padding:8rem 0 5rem;position:relative;overflow:hidden}
-    .hero-glow-1{position:absolute;top:20%;left:-10%;width:600px;height:600px;background:radial-gradient(ellipse,rgba(99,102,241,.12) 0%,transparent 65%);pointer-events:none;animation:glow 5s ease-in-out infinite}
-    .hero-glow-2{position:absolute;top:40%;right:-5%;width:500px;height:400px;background:radial-gradient(ellipse,rgba(34,211,238,.07) 0%,transparent 65%);pointer-events:none;animation:glow 6s ease-in-out infinite reverse}
-    .hero-grid{display:grid;grid-template-columns:1fr 1fr;gap:4rem;align-items:center;position:relative;z-index:1}
-    .hero-eyebrow{display:inline-flex;align-items:center;gap:.45rem;padding:.28rem .85rem;border-radius:99px;background:rgba(99,102,241,.08);border:1px solid rgba(99,102,241,.22);font-size:.72rem;font-weight:700;color:var(--primary-lt);letter-spacing:.4px;text-transform:uppercase;margin-bottom:1.4rem}
-    .hero-eyebrow .dot{width:6px;height:6px;border-radius:50%;background:var(--green);animation:pulse-border 2s ease-in-out infinite}
-    .hero-title{font-size:clamp(2.4rem,5vw,3.8rem);font-weight:900;line-height:1.08;letter-spacing:-2px;margin-bottom:1.2rem}
-    .hero-sub{font-size:1.05rem;color:var(--muted);line-height:1.7;max-width:480px;margin-bottom:2rem}
-    .hero-install{display:inline-flex;align-items:center;gap:.8rem;background:var(--bg3);border:1px solid var(--border2);padding:.7rem 1.2rem;border-radius:var(--radius-sm);font-family:var(--mono);font-size:.875rem;color:var(--green);cursor:pointer;transition:border-color var(--transition);margin-bottom:1.8rem;width:fit-content}
-    .hero-install:hover{border-color:var(--primary)}
-    .hero-install .copy-hint{font-size:.68rem;color:var(--faint);font-family:var(--font)}
-    .hero-cta{display:flex;gap:.75rem;flex-wrap:wrap}
-    .code-window{background:#0d1117;border:1px solid var(--border2);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow-lg),0 0 60px rgba(99,102,241,.08);animation:float 6s ease-in-out infinite}
-    .code-window-bar{display:flex;align-items:center;gap:1rem;padding:.75rem 1.1rem;background:var(--bg3);border-bottom:1px solid var(--border)}
-    .win-dots{display:flex;gap:.38rem}
-    .win-dots span{width:11px;height:11px;border-radius:50%}
-    .win-dots .r{background:#ff5f57}.win-dots .y{background:#febc2e}.win-dots .g{background:#28c840}
-    .win-file{font-size:.73rem;color:var(--faint);font-family:var(--mono)}
-    .code-window pre{padding:1.4rem 1.5rem;font-size:.78rem;line-height:1.75;overflow-x:auto;margin:0}
-    .stats-bar{background:var(--bg2);border-top:1px solid var(--border);border-bottom:1px solid var(--border);padding:2rem 0}
-    .stats-grid{display:grid;grid-template-columns:repeat(4,1fr)}
-    .stat-item{text-align:center;padding:1rem;border-right:1px solid var(--border)}
-    .stat-item:last-child{border-right:none}
-    .stat-number{font-size:2rem;font-weight:900;letter-spacing:-1px;line-height:1;margin-bottom:.25rem}
-    .stat-label{font-size:.78rem;color:var(--faint);font-weight:500}
-    #features{padding:6rem 0}
-    .section-label{font-size:.7rem;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:var(--primary);margin-bottom:.6rem}
-    .section-title{font-size:clamp(1.6rem,3vw,2.2rem);font-weight:800;letter-spacing:-1px;margin-bottom:.8rem}
-    .section-desc{color:var(--muted);font-size:.975rem;max-width:540px;margin-bottom:3rem}
-    .features-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:1rem}
-    .feature-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:1.5rem;transition:all var(--transition)}
-    .feature-card:hover{border-color:rgba(99,102,241,.3);transform:translateY(-2px);box-shadow:0 0 32px rgba(99,102,241,.1)}
-    .feature-icon{width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:.95rem;margin-bottom:1rem}
-    .feature-card h3{font-size:.92rem;margin-bottom:.35rem}
-    .feature-card p{font-size:.82rem;color:var(--muted);line-height:1.6}
-    #code-preview{padding:6rem 0;background:var(--bg2)}
-    .tabs-row{display:flex;gap:.2rem;margin-bottom:-1px;flex-wrap:wrap}
-    .tab-btn{padding:.5rem 1.1rem;border-radius:var(--radius-sm) var(--radius-sm) 0 0;font-size:.8rem;font-weight:600;cursor:pointer;background:var(--bg3);color:var(--muted);border:1px solid var(--border);border-bottom:none;font-family:var(--font);transition:all var(--transition)}
-    .tab-btn.active{background:#0d1117;color:var(--primary-lt);border-color:rgba(99,102,241,.3)}
-    .tab-content{display:none}.tab-content.active{display:block}
-    #cta{padding:6rem 0;text-align:center;position:relative;overflow:hidden}
-    #cta::before{content:'';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:800px;height:400px;background:radial-gradient(ellipse,rgba(99,102,241,.08) 0%,transparent 70%);pointer-events:none}
-    .cta-title{font-size:clamp(1.6rem,3vw,2.4rem);font-weight:900;letter-spacing:-1px;margin-bottom:.8rem}
-    .cta-sub{color:var(--muted);max-width:480px;margin:0 auto 2rem}
-    .cta-actions{display:flex;gap:.75rem;justify-content:center;flex-wrap:wrap}
-    @media(max-width:900px){.hero-grid{grid-template-columns:1fr}.code-window{display:none}.stats-grid{grid-template-columns:repeat(2,1fr)}.stat-item:nth-child(2){border-right:none}}
-  </style>
-</head>
-<body>
+  <link rel="stylesheet" href="index.css" />
+  <script src="theme.js"></script>
 
-<nav id="nav">
+</head>
+<body class="home-page">
+<a class="skip-link" href="#main-content">Skip to content</a>
+
+<nav id="nav" aria-label="Main navigation">
   <a href="index.html" class="nav-brand">
-    <div class="logo-icon"><i class="fa-solid fa-bolt"></i></div>
+    <span class="logo-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M13.5 2 4 13h7l-.5 9L20 10h-7l.5-8Z"/></svg></span>
     <span>RapidAuth</span>
   </a>
-  <div class="nav-links">
+  <div class="nav-links" id="site-links">
     <a href="#features">Features</a>
     <a href="#code-preview">Examples</a>
     <a href="documentation.html">Docs</a>
-    <a href="https://github.com/pypi-packages-qaxxorovxd/rapidauth" target="_blank">GitHub</a>
+    <a href="https://github.com/pypi-packages-qaxxorovxd/rapidauth" target="_blank" rel="noopener noreferrer">GitHub</a>
   </div>
   <div class="nav-actions">
-    <span class="nav-version">v1.0.2</span>
+    <button class="site-menu-toggle" type="button" aria-controls="site-links" aria-expanded="false">Menu</button>
+    <button class="theme-toggle" type="button" aria-label="Switch color theme" title="Switch color theme"><span aria-hidden="true">◐</span></button>
+    <span class="nav-version">v1.0.3</span>
     <a href="documentation.html" class="btn btn-primary btn-sm"><i class="fa-solid fa-book-open"></i> Documentation</a>
   </div>
 </nav>
 
+<main id="main-content" tabindex="-1">
 <section id="hero">
   <div class="hero-glow-1"></div>
   <div class="hero-glow-2"></div>
   <div class="container">
     <div class="hero-grid">
       <div>
-        <div class="hero-eyebrow fade-up"><span class="dot"></span> v1.0.2 · pip install rapidauth</div>
-        <h1 class="hero-title fade-up fade-up-1">Auth for FastAPI.<br><span class="grad">Done in one line.</span></h1>
-        <p class="hero-sub fade-up fade-up-2">JWT tokens, OAuth2 social login, RBAC, email verification, rate limiting — all wired together as a pure JSON API. One <code>include_router</code> call. 14 endpoints. Ready.</p>
-        <div class="hero-install fade-up fade-up-2" onclick="copyInstall(this)">
+        <div class="hero-eyebrow fade-up">Open-source authentication · FastAPI</div>
+        <h1 class="hero-title fade-up fade-up-1">Your next API.<br><span class="grad">Already authenticated.</span></h1>
+        <p class="hero-sub fade-up fade-up-2">JWT, social login, permissions, and email verification. A focused authentication toolkit that fits right into your FastAPI application.</p>
+        <button type="button" class="hero-install fade-up fade-up-2" data-copy="pip install rapidauth" aria-label="Copy pip install rapidauth">
           <i class="fa-solid fa-terminal" style="color:var(--primary)"></i>
           <span>pip install rapidauth</span>
-          <span class="copy-hint">click to copy</span>
-        </div>
+          <span class="copy-hint">Copy</span>
+        </button>
         <div class="hero-cta fade-up fade-up-3">
-          <a href="documentation.html" class="btn btn-primary btn-lg"><i class="fa-solid fa-rocket"></i> Get Started</a>
-          <a href="documentation.html" class="btn btn-outline btn-lg"><i class="fa-solid fa-book"></i> View Docs</a>
-          <a href="https://github.com/pypi-packages-qaxxorovxd/rapidauth" target="_blank" class="btn btn-outline btn-lg"><i class="fa-brands fa-github"></i> GitHub</a>
+          <a href="documentation.html#installation" class="btn btn-primary btn-lg">Get started</a>
+          <a href="#code-preview" class="btn btn-outline btn-lg">Explore examples</a>
         </div>
       </div>
       <div>
         <div class="code-window">
           <div class="code-window-bar">
             <div class="win-dots"><span class="r"></span><span class="y"></span><span class="g"></span></div>
-            <span class="win-file">main.py</span>
+            <span class="win-file">Your app. With authentication.</span><span class="code-label">Python</span>
           </div>
-          <pre><code class="language-python">from contextlib import asynccontextmanager
-from fastapi import FastAPI, Depends
-from tortoise.contrib.fastapi import RegisterTortoise
+          <pre><code class="language-python">import os
+from fastapi import Depends
 from rapidauth import RapidAuth
-from models import User
 
-@asynccontextmanager
-async def lifespan(app):
-    async with RegisterTortoise(
-        app,
-        db_url="sqlite://./app.db",
-        modules={"models": ["models"]},
-        generate_schemas=True,
-    ):
-        yield
-
-app  = FastAPI(lifespan=lifespan)
+# Your app and user model are already initialized.
 auth = RapidAuth(
     user_model=User,
-    jwt_secret="your-secret",
-    social_auth={
-        "google": {
-            "client_id": "...",
-            "client_secret": "...",
-            "redirect_uri": "...",
-        }
-    },
+    jwt_secret=os.environ["JWT_SECRET"],
 )
 app.include_router(auth.router)
-# 14 endpoints. Done.</code></pre>
+
+@app.get("/profile")
+async def profile(
+    user=Depends(auth.get_current_user()),
+):
+    return {"username": user.username}</code></pre>
+          <div class="code-window-footer"><span>One router. Your authentication flow.</span><a href="documentation.html#project-setup">Full setup guide</a></div>
         </div>
       </div>
     </div>
@@ -160,12 +105,12 @@ app.include_router(auth.router)
 <section id="features">
   <div class="container">
     <div class="section-label">Why RapidAuth</div>
-    <div class="section-title">Everything auth. Zero boilerplate.</div>
+    <div class="section-title">The essentials, working together.</div>
     <p class="section-desc">Stop rewriting auth on every project. RapidAuth is a pure backend JSON API — your frontend handles the UI, RapidAuth handles the security.</p>
     <div class="features-grid">
       <div class="feature-card"><div class="feature-icon" style="background:rgba(99,102,241,.1);color:var(--primary)"><i class="fa-solid fa-bolt"></i></div><h3>Plug &amp; Play</h3><p>One <code>include_router</code> call registers all 14 endpoints. No boilerplate, no config files to maintain.</p></div>
       <div class="feature-card"><div class="feature-icon" style="background:rgba(34,211,238,.1);color:var(--cyan)"><i class="fa-solid fa-brackets-curly"></i></div><h3>Pure JSON API</h3><p>Every endpoint returns JSON. No HTML rendering, no server-side forms. Your frontend owns the UX completely.</p></div>
-      <div class="feature-card"><div class="feature-icon" style="background:rgba(52,211,153,.1);color:var(--green)"><i class="fa-solid fa-key"></i></div><h3>JWT + Refresh Tokens</h3><p>Per-token <code>jti</code> blacklisting, automatic rotation on refresh, and fully configurable expiry times.</p></div>
+      <div class="feature-card"><div class="feature-icon" style="background:rgba(52,211,153,.1);color:var(--green)"><i class="fa-solid fa-key"></i></div><h3>JWT + Refresh Tokens</h3><p>Shared session validation, automatic refresh rotation, and configurable token expiry times.</p></div>
       <div class="feature-card"><div class="feature-icon" style="background:rgba(251,191,36,.1);color:var(--yellow)"><i class="fa-brands fa-google"></i></div><h3>Social OAuth2</h3><p>Google, GitHub, Discord. Auto-create users from OAuth profiles on first login. One config dict.</p></div>
       <div class="feature-card"><div class="feature-icon" style="background:rgba(99,102,241,.1);color:var(--primary)"><i class="fa-solid fa-users"></i></div><h3>RBAC</h3><p>Built-in role and permission system. Gate any route with a single dependency function.</p></div>
       <div class="feature-card"><div class="feature-icon" style="background:rgba(248,113,113,.1);color:var(--red)"><i class="fa-solid fa-lock"></i></div><h3>bcrypt &amp; argon2</h3><p>Best-in-class password hashing. Timing-safe verify. Switch with one config value.</p></div>
@@ -182,14 +127,14 @@ app.include_router(auth.router)
     <div class="section-label">Quick Start</div>
     <div class="section-title">Up and running in minutes</div>
     <p class="section-desc" style="margin-bottom:2rem">Choose your ORM and start building. RapidAuth auto-detects your model and wires everything automatically.</p>
-    <div class="tabs-row">
-      <button class="tab-btn active" onclick="switchTab(this,'t-tort')">Tortoise ORM</button>
-      <button class="tab-btn" onclick="switchTab(this,'t-async')">SQLAlchemy async</button>
-      <button class="tab-btn" onclick="switchTab(this,'t-adv')">Full config</button>
-      <button class="tab-btn" onclick="switchTab(this,'t-rbac')">RBAC</button>
+    <div class="tabs-row" role="tablist" aria-label="Code examples">
+      <button class="tab-btn active" data-tab="t-tort" role="tab">Tortoise ORM</button>
+      <button class="tab-btn" data-tab="t-async" role="tab">SQLAlchemy async</button>
+      <button class="tab-btn" data-tab="t-adv" role="tab">Full config</button>
+      <button class="tab-btn" data-tab="t-rbac" role="tab">RBAC</button>
     </div>
-    <div id="t-tort" class="tab-content active">
-      <div class="code-block"><div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">python · main.py</span></div><button class="copy-btn" onclick="cp(this)">copy</button><pre><code class="language-python">from contextlib import asynccontextmanager
+    <div role="tabpanel" id="t-tort" class="tab-content active">
+      <div class="code-block"><div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">python · main.py</span></div><button type="button" class="copy-btn" aria-label="Copy code">copy</button><pre><code class="language-python">from contextlib import asynccontextmanager
 from fastapi import FastAPI, Depends
 from tortoise import fields
 from tortoise.contrib.fastapi import RegisterTortoise
@@ -224,8 +169,8 @@ app.include_router(auth.router)
 async def profile(user = Depends(auth.get_current_user())):
     return {"username": user.username, "email": user.email}</code></pre></div>
     </div>
-    <div id="t-async" class="tab-content">
-      <div class="code-block"><div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">python · main.py</span></div><button class="copy-btn" onclick="cp(this)">copy</button><pre><code class="language-python">from contextlib import asynccontextmanager
+    <div role="tabpanel" id="t-async" class="tab-content">
+      <div class="code-block"><div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">python · main.py</span></div><button type="button" class="copy-btn" aria-label="Copy code">copy</button><pre><code class="language-python">from contextlib import asynccontextmanager
 from fastapi import FastAPI, Depends
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
@@ -260,8 +205,8 @@ app  = FastAPI(lifespan=lifespan)
 auth = RapidAuth(user_model=User, jwt_secret="your-secret", get_db=get_db)
 app.include_router(auth.router)</code></pre></div>
     </div>
-    <div id="t-adv" class="tab-content">
-      <div class="code-block"><div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">python · full config</span></div><button class="copy-btn" onclick="cp(this)">copy</button><pre><code class="language-python">auth = RapidAuth(
+    <div role="tabpanel" id="t-adv" class="tab-content">
+      <div class="code-block"><div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">python · full config</span></div><button type="button" class="copy-btn" aria-label="Copy code">copy</button><pre><code class="language-python">auth = RapidAuth(
     user_model=User,
     jwt_secret="your-long-secret",
     jwt={"access_expire": 900, "refresh_expire": 604800},
@@ -284,8 +229,8 @@ app.include_router(auth.router)</code></pre></div>
     email_verification_required=True,
 )</code></pre></div>
     </div>
-    <div id="t-rbac" class="tab-content">
-      <div class="code-block"><div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">python · RBAC</span></div><button class="copy-btn" onclick="cp(this)">copy</button><pre><code class="language-python">from fastapi import Depends
+    <div role="tabpanel" id="t-rbac" class="tab-content">
+      <div class="code-block"><div class="code-block-header"><div class="code-block-dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div><span class="code-block-lang">python · RBAC</span></div><button type="button" class="copy-btn" aria-label="Copy code">copy</button><pre><code class="language-python">from fastapi import Depends
 from rapidauth.exceptions import PermissionDeniedError
 
 def require_role(*roles: str):
@@ -321,34 +266,29 @@ await auth.create_user(
     <p class="cta-sub">Full documentation, working examples, and a CLI scaffold — everything you need to ship auth fast.</p>
     <div class="cta-actions">
       <a href="documentation.html" class="btn btn-primary btn-lg"><i class="fa-solid fa-book-open"></i> Read the Docs</a>
-      <a href="https://github.com/pypi-packages-qaxxorovxd/rapidauth" target="_blank" class="btn btn-outline btn-lg"><i class="fa-brands fa-github"></i> View on GitHub</a>
+      <a href="https://github.com/pypi-packages-qaxxorovxd/rapidauth" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-lg"><i class="fa-brands fa-github"></i> View on GitHub</a>
     </div>
   </div>
 </section>
 <hr class="section-divider" />
 
+</main>
 <footer>
   <div class="container">
-    <div class="footer-logo"><div class="logo-icon"><i class="fa-solid fa-bolt"></i></div>RapidAuth</div>
+    <div class="footer-logo"><span class="logo-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M13.5 2 4 13h7l-.5 9L20 10h-7l.5-8Z"/></svg></span>RapidAuth</div>
     <p class="footer-tagline">Professional authentication framework for FastAPI</p>
     <div class="footer-links">
-      <a href="https://pypi.org/project/rapidauth/" target="_blank"><i class="fa-solid fa-box"></i> PyPI</a>
-      <a href="https://github.com/pypi-packages-qaxxorovxd/rapidauth" target="_blank"><i class="fa-brands fa-github"></i> GitHub</a>
-      <a href="https://github.com/pypi-packages-qaxxorovxd/rapidauth/issues" target="_blank"><i class="fa-solid fa-bug"></i> Issues</a>
+      <a href="https://pypi.org/project/rapidauth/" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-box"></i> PyPI</a>
+      <a href="https://github.com/pypi-packages-qaxxorovxd/rapidauth" target="_blank" rel="noopener noreferrer"><i class="fa-brands fa-github"></i> GitHub</a>
+      <a href="https://github.com/pypi-packages-qaxxorovxd/rapidauth/issues" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-bug"></i> Issues</a>
       <a href="documentation.html"><i class="fa-solid fa-book"></i> Docs</a>
-      <a href="https://beacons.ai/qaxxorovxd" target="_blank"><i class="fa-solid fa-user"></i> qaxxorovxd</a>
+      <a href="https://beacons.ai/qaxxorovxd" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-user"></i> qaxxorovxd</a>
     </div>
-    <p class="footer-copy">Built by <a href="https://beacons.ai/qaxxorovxd" target="_blank">qaxxorovxd</a> &nbsp;·&nbsp; MIT License &nbsp;·&nbsp; v1.0.2</p>
+    <p class="footer-copy">Built by <a href="https://beacons.ai/qaxxorovxd" target="_blank" rel="noopener noreferrer">qaxxorovxd</a> &nbsp;·&nbsp; MIT License &nbsp;·&nbsp; v1.0.3</p>
   </div>
 </footer>
 
-<script>
-  window.addEventListener('scroll',()=>document.getElementById('nav').classList.toggle('scrolled',scrollY>20));
-  function copyInstall(el){navigator.clipboard.writeText('pip install rapidauth').then(()=>{const h=el.querySelector('.copy-hint');h.textContent='copied!';h.style.color='var(--green)';setTimeout(()=>{h.textContent='click to copy';h.style.color='';},1800)});}
-  const ALL_TABS=['t-tort','t-async','t-adv','t-rbac'];
-  function switchTab(btn,id){btn.closest('.tabs-row').querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');ALL_TABS.forEach(t=>{const el=document.getElementById(t);if(el)el.classList.remove('active');});const target=document.getElementById(id);if(target){target.classList.add('active');if(window.hljs)target.querySelectorAll('code:not([data-highlighted])').forEach(b=>hljs.highlightElement(b));}}
-  function cp(btn){const code=btn.closest('.code-block').querySelector('code');navigator.clipboard.writeText(code.innerText).then(()=>{btn.textContent='copied!';btn.classList.add('copied');setTimeout(()=>{btn.textContent='copy';btn.classList.remove('copied');},1800)});}
-  document.addEventListener('DOMContentLoaded',()=>{if(window.hljs)hljs.highlightAll();});
-</script>
+<script src="docs.js" defer></script>
+<div class="sr-only" id="copy-status" role="status" aria-live="polite"></div>
 </body>
 </html>

@@ -254,18 +254,18 @@ Mounted under `/auth` by default (configurable via `router_prefix`). All return 
 
 | Method | Endpoint | Auth | Description |
 |--------|----------|------|-------------|
-| `POST` | `/auth/register` | — | Register account. Returns token pair. Sends verification or welcome email if configured. |
+| `POST` | `/auth/register` | — | Register account. Returns a verification message if verification is required; otherwise returns tokens. |
 | `POST` | `/auth/login` | — | Login with username **or** email + password. Returns token pair. Rate-limited. |
 | `GET` | `/auth/me` | Bearer | Return current user (id, username, email, is_active, is_verified, roles). |
 | `POST` | `/auth/refresh` | Refresh token | Issue new token pair. Old refresh token immediately revoked. |
-| `POST` | `/auth/logout` | Bearer | Blacklist current access token. Clears cookies if set. |
-| `POST` | `/auth/change-password` | Bearer | Change password. Requires `old_password` + `new_password`. |
+| `POST` | `/auth/logout` | Bearer | Revoke the current login session and clear configured cookies. |
+| `POST` | `/auth/change-password` | Bearer | Change password and revoke previous sessions. Requires `old_password` + `new_password`. |
 | `POST` | `/auth/reset-password` | — | Request password reset email. Always 200 (anti-enumeration). |
 | `POST` | `/auth/reset-password/confirm` | — | Confirm reset: `{"token":"…","new_password":"…"}`. 1-hour expiry. |
 | `GET` | `/auth/verify-email?token=…` | — | Verify email inline → JSON `{"message":"Email verified successfully"}`. |
 | `POST` | `/auth/verify-email` | — | Verify email with `{"token":"…"}` in body. |
 | `POST` | `/auth/resend-verification` | Bearer **or** `{"email":"…"}` | Resend verification. No auth needed if email provided in body. Always 200. |
-| `POST` | `/auth/revoke-all` | Bearer | Revoke all refresh tokens for the current user. |
+| `POST` | `/auth/revoke-all` | Bearer | Revoke all sessions and tokens for the current user. |
 | `GET` | `/auth/{provider}/login` | — | Redirect to OAuth2 provider (`google` / `github` / `discord`). |
 | `GET` | `/auth/{provider}/callback` | — | Handle OAuth2 callback, create/login user, return token pair. |
 
@@ -380,7 +380,7 @@ auth = RapidAuth(
 
     # ── Custom token store ─────────────────────────────────────────────────────
     token_store=None,           # Custom store (e.g. Redis).
-                                # Must implement: save/get/delete/revoke_all_for_user
+                                # Must implement: save/get/consume/delete/revoke_all_for_user
 )
 ```
 
@@ -413,7 +413,8 @@ Returns a FastAPI dependency that:
 2. Decodes and validates the JWT
 3. Fetches the user from the database
 4. Raises `HTTP 401` if missing, expired, revoked, or invalid
-5. Returns the user model instance
+5. Raises `HTTP 403` for inactive or unverified accounts when verification is required
+6. Returns the user model instance
 
 ---
 
@@ -537,7 +538,7 @@ user = await auth.manager.get_by_id(42)
 access, refresh = await auth.manager.create_token_pair(user)
 ```
 
-Creates JWT access + refresh tokens, persists the refresh token hash.
+Checks account eligibility, creates JWT access + refresh tokens and persists the session and refresh hash.
 
 ---
 
@@ -558,7 +559,7 @@ Raises `InvalidCredentialsError` (401) if invalid or already revoked.
 await auth.manager.revoke_all_tokens(user)
 ```
 
-Removes all refresh tokens for `user`. Use for "log out everywhere".
+Removes all sessions and tokens for `user`, including access authorization. Use for "log out everywhere".
 
 ---
 
@@ -601,7 +602,7 @@ Creates a 1-hour password reset token. Returns `None` if email not registered.
 user = await auth.manager.confirm_reset("TOKEN", "NewPassword1!")
 ```
 
-Validates token, updates password, deletes token.
+Atomically consumes the token, updates the password and revokes all previous sessions.
 Raises `InvalidCredentialsError` if invalid or expired.
 
 ---
@@ -748,7 +749,7 @@ auth = RapidAuth(
 # GET /auth/discord/login   GET /auth/discord/callback
 ```
 
-OAuth users are created on first login with `is_verified=True` and a random password.
+OAuth requires a verified provider email and matching browser-bound state. New users receive `is_verified=True` and a random password.
 
 ---
 
@@ -772,31 +773,72 @@ Anonymous: a proxy object with `is_authenticated = False`.
 
 ## Custom Token Store
 
-In-memory by default (lost on restart). Swap in Redis for production:
+Sessions, refresh tokens, verification/reset tokens and OAuth state all use the same
+store. The default `InMemoryTokenStore` is for a single process and loses sessions
+on restart. For multiple workers on one host, give every worker the same absolute
+SQLite path and JWT secret:
 
 ```python
-from datetime import datetime, timezone
+import os
+from rapidauth import RapidAuth
+from rapidauth.jwt import SQLiteTokenStore
 
-class RedisTokenStore:
-    def __init__(self, redis):
-        self.redis = redis
-
-    async def save(self, token_hash: str, user_id: str, expires_at: datetime) -> None:
-        ttl = int((expires_at - datetime.now(timezone.utc)).total_seconds())
-        await self.redis.setex(f"rt:{token_hash}", ttl, user_id)
-
-    async def get(self, token_hash: str) -> dict | None:
-        val = await self.redis.get(f"rt:{token_hash}")
-        return {"user_id": val.decode()} if val else None
-
-    async def delete(self, token_hash: str) -> None:
-        await self.redis.delete(f"rt:{token_hash}")
-
-    async def revoke_all_for_user(self, user_id: str) -> None:
-        pass  # implement with a reverse index if needed
-
-auth = RapidAuth(user_model=User, jwt_secret="...", token_store=RedisTokenStore(redis))
+store = SQLiteTokenStore(os.environ["AUTH_TOKEN_DB"])
+auth = RapidAuth(
+    user_model=User,
+    jwt_secret=os.environ["JWT_SECRET"],
+    token_store=store,
+    # get_db=get_db,  # required for SQLAlchemy models
+)
 ```
+
+For multiple hosts, supply a shared Redis/database implementation of `TokenStore`.
+It must implement all five asynchronous methods:
+
+- `save(key, user_id, expires_at)`: persist the entry until its UTC expiry.
+- `get(key)`: return an unexpired entry containing `user_id`, or `None`.
+- `consume(key)`: **atomically return and delete** an unexpired entry, or `None`.
+  A `get()` followed by `delete()` is insufficient; use a database transaction
+  or a Redis atomic operation/script across all workers.
+- `delete(key)`: remove one entry.
+- `revoke_all_for_user(user_id)`: remove every entry belonging to that user.
+
+Keys are opaque and include their purpose; preserve them as supplied. Store methods
+must work across all workers, and must never return expired entries. Incomplete
+custom stores fail during startup instead of silently weakening token protection.
+`JWTHandler.decode_access()` only performs JWT validation; application authorization
+must use `auth.get_current_user()` or `await auth.manager.get_current_user(token)`.
+
+### Authentication behavior changes
+
+- With `email_verification_required=True`, registration returns HTTP 201 with a
+  message and **no tokens or refresh cookie**. Verify the email, then log in.
+- Inactive accounts and accounts requiring email verification cannot access
+  protected routes, refresh tokens or authenticate through middleware.
+- Changing/resetting a password invalidates all previous sessions and outstanding
+  email/reset tokens. Clients must log in again. `/revoke-all` also invalidates
+  access tokens, not only refresh tokens.
+- Logout invalidates the whole login session, including rotated refresh tokens.
+  Supply the Bearer access token, a refresh cookie, or a `refresh_token` JSON body.
+- A login session has an absolute lifetime of the larger configured access/refresh
+  TTL. Rotation never extends or recreates a revoked session. With
+  `enable_refresh_rotation=False`, refresh returns a new access token and retains
+  the existing refresh token.
+- OAuth requires a verified provider email and provider identity. Start the flow
+  using `/{provider}/login` in the browser; callback requires that browser's
+  HTTP-only cookie and the matching single-use `state` (10-minute expiry).
+- bcrypt passwords exceeding 72 UTF-8 **bytes** return HTTP 422 on registration,
+  change and reset. Argon2 accepts longer passwords.
+- The limiter uses ASGI `request.client`. Configure trusted proxy forwarding in
+  your ASGI server; client-supplied `X-Forwarded-For` is not trusted by RapidAuth.
+- SQLAlchemy middleware supports no-argument sync/async session generators and
+  session context-manager factories. FastAPI route dependencies (including OAuth)
+  use `Depends(get_db)` normally. Database failures are not converted to anonymous
+  users.
+
+**Upgrade:** existing JWTs lack the new session/password claims and require a fresh
+login. Existing custom stores must add atomic `consume` and real user-wide revocation.
+Deploy the updated code to all workers together.
 
 ---
 
@@ -830,7 +872,7 @@ from rapidauth.exceptions import PermissionDeniedError, UserNotFoundError
 | Feature | Implementation |
 |---------|----------------|
 | Password hashing | bcrypt (cost 12) or argon2; timing-safe verify |
-| JWT | Per-token `jti` in-memory blacklist on logout |
+| JWT | Shared session validation; logout revokes the login session |
 | Refresh rotation | Old token revoked the moment a new pair is issued |
 | Brute-force protection | Sliding-window: 5 failed attempts → 5-min IP lockout |
 | Email enumeration | Reset + resend always return 200 regardless of email |
@@ -926,3 +968,14 @@ curl -X POST http://localhost:8000/auth/reset-password/confirm \
 ## License
 
 MIT © qaxxorovxd
+
+## Running tests
+
+```bash
+pip install -e ".[dev]"
+python -m pytest -q
+```
+
+The suite includes the original Tortoise and SQLAlchemy integration checks and
+security regressions for token races, shared stores, OAuth, middleware, cookies,
+password limits and decorators. OAuth provider responses are mocked locally.

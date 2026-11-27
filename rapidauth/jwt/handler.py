@@ -13,7 +13,9 @@ class JWTHandler:
 
     Security notes:
     - Every token carries a unique `jti` (JWT ID) for revocation.
-    - Blacklist is in-memory; swap for Redis/DB in production.
+    - UserManager validates/revokes sessions through its shared TokenStore.
+    - The low-level revoke() helper is process-local; use manager.revoke_token()
+      for application logout and distributed revocation.
     - Tokens are signed with HMAC-SHA256 (HS256) by default.
     """
 
